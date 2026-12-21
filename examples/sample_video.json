@@ -1,0 +1,14 @@
+{
+  "pages": ["page1", "page2"],
+  "type": "auto",
+  "title": "Demo Video Title",
+  "description": "Video caption with emojis and #hashtags",
+  "scheduled_time": "2026-12-25T18:30:00+05:30",
+  "thumbnail_file": "sample_video.jpg",
+  "per_page_overrides": {
+    "page2": {
+      "scheduled_time": "2026-12-25T19:00:00+05:30",
+      "description": "Staggered caption for Page 2 #reels"
+    }
+  }
+}

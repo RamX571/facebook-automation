@@ -1,0 +1,1124 @@
+#!/usr/bin/env python3
+"""Automated Google Drive -> Meta Graph API v27.0 Facebook Page video & Reel scheduler.
+
+Features:
+- Reads videos, thumbnails, and metadata (per-video JSON sidecar, schedule.csv,
+  or Google Sheet named 'schedule'/'metadata') from a Google Drive Export folder.
+- Schedules natively on up to 3 (or more) Facebook Pages via Meta's official
+  Graph API v27.0 (/videos and 3-step /video_reels flows).
+- Validates Meta scheduling windows (10 min - 29 days for Reels, 10 min - 180 days for videos).
+- Prevents duplicate scheduling using state/scheduled_log.json keyed by (drive_file_id, page_slot)
+  and moves fully scheduled files to an optional Done folder in Google Drive.
+- Supports --dry-run (validate without uploading) and --check-tokens (read-only token health check).
+- Never logs raw access tokens, App Secrets, or Service Account private keys.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "pages.json"
+EXAMPLE_CONFIG_PATH = REPO_ROOT / "config" / "pages.example.json"
+DEFAULT_STATE_PATH = REPO_ROOT / "state" / "scheduled_log.json"
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+DEFAULT_GRAPH_VERSION = "v27.0"
+
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+CSV_META_NAMES = {"schedule.csv", "metadata.csv"}
+SHEET_META_NAMES = {"schedule", "metadata"}
+GOOGLE_SHEET_MIME = "application/vnd.google-apps.spreadsheet"
+GOOGLE_FOLDER_MIME = "application/vnd.google-apps.folder"
+
+MIN_SCHEDULE_LEAD_SECONDS = 10 * 60       # Meta minimum: 10 minutes
+RECOMMENDED_LEAD_SECONDS = 12 * 60        # Buffer for upload processing
+MAX_REEL_LEAD_SECONDS = 29 * 24 * 3600    # Meta Reels API max: 29 days
+MAX_VIDEO_LEAD_SECONDS = 180 * 24 * 3600  # Meta Page Videos max: ~6 months (safe 180 days)
+MAX_THUMBNAIL_BYTES = 10 * 1024 * 1024    # Meta max thumbnail size: 10 MB
+MULTIPART_UPLOAD_LIMIT = 20 * 1024 * 1024 # Use resumable chunks above 20 MB
+CHUNK_SIZE_BYTES = 4 * 1024 * 1024        # 4 MB chunks for resumable video upload
+
+
+class MetaAPIError(RuntimeError):
+    """Structured error raised for Meta Graph API failures."""
+
+    def __init__(self, message: str, code: int | None = None, subcode: int | None = None, category: str = "api_error"):
+        super().__init__(message)
+        self.code = code
+        self.subcode = subcode
+        self.category = category
+
+
+@dataclass(frozen=True)
+class PageConfig:
+    slot: str
+    page_id_env: str
+    token_env: str
+    page_id: str = ""
+    token: str = ""
+    name: str = ""
+    default_type: str = "auto"
+
+
+@dataclass
+class VideoJob:
+    drive_file_id: str
+    file_name: str
+    mime_type: str
+    page_slots: list[str]
+    video_type: str
+    title: str
+    description: str
+    scheduled_time_raw: Any
+    thumbnail_file: str | None
+    sidecar_file_id: str | None
+    thumbnail_file_id: str | None
+    per_page_overrides: dict[str, dict[str, Any]]
+    metadata_source: str
+
+
+def redact_secrets(text: str, secrets_to_hide: list[str] | None = None) -> str:
+    """Mask tokens and secret strings before writing to stdout/stderr."""
+    if not text:
+        return text
+    cleaned = text
+    for secret in secrets_to_hide or []:
+        if secret and len(secret) >= 8:
+            cleaned = cleaned.replace(secret, f"{secret[:3]}...{secret[-3:]}")
+    # Also mask common Meta token prefixes defensively
+    cleaned = re.sub(r"EAA[A-Za-z0-9_-]{12,}", "EAA...[REDACTED]", cleaned)
+    cleaned = re.sub(r"(access_token=)[^&\s\"']+", r"\1[REDACTED]", cleaned)
+    return cleaned
+
+
+def mask_token(token: str) -> str:
+    if not token:
+        return "(missing)"
+    if len(token) <= 10:
+        return "[REDACTED]"
+    return f"{token[:4]}...{token[-4:]}"
+
+
+def classify_meta_error(code: int | None) -> str:
+    if code == 190:
+        return "token_invalid"
+    if code in {10, 200, 283}:
+        return "permission_error"
+    if code == 368:
+        return "policy_block"
+    if code in {4, 17, 32, 613, 80001, 80006}:
+        return "rate_limit"
+    if code == 100:
+        return "invalid_parameter"
+    return "api_error"
+
+
+def parse_scheduled_time(raw: Any, default_tz: str = DEFAULT_TIMEZONE) -> int:
+    """Convert Unix timestamp, ISO-8601 string, or naive datetime string to Unix seconds."""
+    if raw is None or str(raw).strip() == "":
+        raise ValueError("scheduled_time is empty")
+
+    if isinstance(raw, (int, float)):
+        return int(raw)
+
+    value = str(raw).strip()
+    if value.isdigit():
+        return int(value)
+
+    tz = ZoneInfo(default_tz)
+    normalized = value.replace("Z", "+00:00")
+    dt: datetime | None = None
+
+    try:
+        dt = datetime.fromisoformat(normalized)
+    except ValueError:
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%d-%m-%Y %H:%M", "%d/%m/%Y %H:%M"):
+            try:
+                dt = datetime.strptime(value, fmt)
+                break
+            except ValueError:
+                continue
+
+    if dt is None:
+        raise ValueError(
+            f"Unsupported scheduled_time format '{value}'. "
+            "Use ISO-8601 like '2026-12-25T18:30:00+05:30' or '2026-12-25 18:30'."
+        )
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=tz)
+
+    return int(dt.astimezone(timezone.utc).timestamp())
+
+
+def validate_schedule_window(unix_ts: int, video_type: str, now_ts: int | None = None) -> tuple[str, str | None]:
+    """Validate scheduled timestamp against Meta's official lead-time windows.
+
+    Returns ("ok" | "too_soon" | "too_far", message_or_none).
+    """
+    current = int(time.time()) if now_ts is None else int(now_ts)
+    delta = unix_ts - current
+
+    if delta < MIN_SCHEDULE_LEAD_SECONDS:
+        return (
+            "too_soon",
+            f"scheduled_time is only {delta}s from now (Meta requires at least 10 minutes / 600s).",
+        )
+
+    max_allowed = MAX_REEL_LEAD_SECONDS if video_type == "reel" else MAX_VIDEO_LEAD_SECONDS
+    max_label = "29 days" if video_type == "reel" else "180 days (~6 months)"
+    if delta > max_allowed:
+        return (
+            "too_far",
+            f"scheduled_time is {delta / 86400:.1f} days out (exceeds {video_type} limit of {max_label}). "
+            "Will be picked up automatically on a future run.",
+        )
+
+    if delta < RECOMMENDED_LEAD_SECONDS:
+        return (
+            "ok",
+            f"Note: scheduled_time is {delta // 60} min out (tight margin for large uploads).",
+        )
+
+    return ("ok", None)
+
+
+def format_ist(unix_ts: int, tz_name: str = DEFAULT_TIMEZONE) -> str:
+    return datetime.fromtimestamp(unix_ts, tz=ZoneInfo(tz_name)).isoformat()
+
+
+def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[PageConfig]]:
+    path = config_path or (DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else EXAMPLE_CONFIG_PATH)
+    data = json.loads(path.read_text(encoding="utf-8"))
+
+    pages: list[PageConfig] = []
+    for item in data.get("pages", []):
+        page_id_env = item["page_id_env"]
+        token_env = item["token_env"]
+        name_env = item.get("name_env", "")
+        pages.append(
+            PageConfig(
+                slot=item["slot"],
+                page_id_env=page_id_env,
+                token_env=token_env,
+                page_id=os.environ.get(page_id_env, "").strip(),
+                token=os.environ.get(token_env, "").strip(),
+                name=(os.environ.get(name_env, "").strip() if name_env else "") or item.get("name", ""),
+                default_type=item.get("default_type", data.get("default_type", "auto")).lower(),
+            )
+        )
+    return data, pages
+
+
+def resolve_target_pages(raw_target: Any, configured_pages: list[PageConfig]) -> list[str]:
+    """Resolve metadata 'page'/'pages' selector to configured page slot names."""
+    if raw_target is None:
+        raise ValueError("Missing 'page' or 'pages' field in metadata.")
+
+    if isinstance(raw_target, str):
+        tokens = [part.strip() for part in raw_target.split(",") if part.strip()]
+    elif isinstance(raw_target, list):
+        tokens = [str(part).strip() for part in raw_target if str(part).strip()]
+    else:
+        raise ValueError(f"Unsupported page selector type: {type(raw_target).__name__}")
+
+    if not tokens:
+        raise ValueError("Empty 'page'/'pages' selector in metadata.")
+
+    by_slot = {p.slot.lower(): p.slot for p in configured_pages}
+    by_id = {p.page_id: p.slot for p in configured_pages if p.page_id}
+    by_name = {p.name.lower(): p.slot for p in configured_pages if p.name}
+
+    resolved: list[str] = []
+    for token in tokens:
+        lower = token.lower()
+        if lower == "all":
+            active = [p.slot for p in configured_pages if p.page_id and p.token]
+            target_list = active if active else [p.slot for p in configured_pages]
+            for slot in target_list:
+                if slot not in resolved:
+                    resolved.append(slot)
+        elif lower in by_slot:
+            slot = by_slot[lower]
+            if slot not in resolved:
+                resolved.append(slot)
+        elif token in by_id:
+            slot = by_id[token]
+            if slot not in resolved:
+                resolved.append(slot)
+        elif lower in by_name:
+            slot = by_name[lower]
+            if slot not in resolved:
+                resolved.append(slot)
+        else:
+            known = ", ".join(p.slot for p in configured_pages)
+            raise ValueError(f"Unknown page selector '{token}'. Valid slots: {known} (or 'all', Page ID, or Page name).")
+
+    return resolved
+
+
+def load_state(state_path: Path) -> dict[str, Any]:
+    if not state_path.exists():
+        return {"version": 1, "scheduled": []}
+    data = json.loads(state_path.read_text(encoding="utf-8"))
+    if "scheduled" not in data or not isinstance(data["scheduled"], list):
+        data["scheduled"] = []
+    return data
+
+
+def save_state(state_path: Path, state: dict[str, Any]) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".scheduled_log_", suffix=".json", dir=str(state_path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp_name, state_path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+def scheduled_keys(state: dict[str, Any]) -> set[str]:
+    return {
+        f"{entry['drive_file_id']}:{entry['page_slot']}"
+        for entry in state.get("scheduled", [])
+        if entry.get("drive_file_id") and entry.get("page_slot")
+    }
+
+
+def is_video_file(file_meta: dict[str, Any]) -> bool:
+    mime = (file_meta.get("mimeType") or "").lower()
+    name = (file_meta.get("name") or "").lower()
+    return mime.startswith("video/") or Path(name).suffix in VIDEO_EXTENSIONS
+
+
+def is_image_file(file_meta: dict[str, Any]) -> bool:
+    mime = (file_meta.get("mimeType") or "").lower()
+    name = (file_meta.get("name") or "").lower()
+    return mime.startswith("image/") or Path(name).suffix in IMAGE_EXTENSIONS
+
+
+def parse_csv_metadata(csv_text: str) -> dict[str, dict[str, Any]]:
+    """Parse schedule.csv content into a dict keyed by lowercase video filename."""
+    rows: dict[str, dict[str, Any]] = {}
+    reader = csv.DictReader(io.StringIO(csv_text))
+    for raw_row in reader:
+        row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items()}
+        video_name = row.get("video_file") or row.get("filename") or row.get("file") or ""
+        if not video_name:
+            continue
+        rows[video_name.lower()] = {
+            "page": row.get("page") or row.get("pages") or "",
+            "type": row.get("type") or row.get("video_type") or "auto",
+            "title": row.get("title") or "",
+            "description": row.get("description") or row.get("caption") or "",
+            "scheduled_time": row.get("scheduled_time") or row.get("schedule_time") or "",
+            "thumbnail_file": row.get("thumbnail_file") or row.get("thumbnail") or "",
+        }
+    return rows
+
+
+def build_jobs_from_drive_listing(
+    files: list[dict[str, Any]],
+    sidecar_json_by_id: dict[str, dict[str, Any]],
+    csv_rows: dict[str, dict[str, Any]],
+    configured_pages: list[PageConfig],
+) -> tuple[list[VideoJob], list[str]]:
+    """Match Drive videos with sidecar JSON / CSV metadata and thumbnail images."""
+    warnings: list[str] = []
+    json_by_stem: dict[str, dict[str, Any]] = {}
+    images_by_name: dict[str, dict[str, Any]] = {}
+    images_by_stem: dict[str, dict[str, Any]] = {}
+    videos: list[dict[str, Any]] = []
+
+    for f in files:
+        name = f.get("name") or ""
+        lower_name = name.lower()
+        stem = Path(name).stem.lower()
+        if is_video_file(f):
+            videos.append(f)
+        elif lower_name.endswith(".json") and lower_name not in {"scheduled_log.json", "pages.json"}:
+            json_by_stem[stem] = f
+        elif is_image_file(f):
+            images_by_name[lower_name] = f
+            images_by_stem.setdefault(stem, f)
+
+    jobs: list[VideoJob] = []
+    for video in sorted(videos, key=lambda x: (x.get("name") or "").lower()):
+        v_id = video["id"]
+        v_name = video["name"]
+        v_stem = Path(v_name).stem.lower()
+
+        meta: dict[str, Any] | None = None
+        sidecar_id: str | None = None
+        source_label = ""
+
+        if v_stem in json_by_stem:
+            sidecar_file = json_by_stem[v_stem]
+            sidecar_id = sidecar_file["id"]
+            meta = sidecar_json_by_id.get(sidecar_id)
+            source_label = f"sidecar:{sidecar_file['name']}"
+        elif v_name.lower() in csv_rows:
+            meta = csv_rows[v_name.lower()]
+            source_label = "csv"
+
+        if meta is None:
+            warnings.append(f"Skipping '{v_name}': no matching sidecar JSON ({Path(v_name).stem}.json) or CSV row found.")
+            continue
+
+        raw_page = meta.get("page") if meta.get("page") not in (None, "") else meta.get("pages")
+        try:
+            page_slots = resolve_target_pages(raw_page, configured_pages)
+        except ValueError as exc:
+            warnings.append(f"Skipping '{v_name}' ({source_label}): {exc}")
+            continue
+
+        thumb_name = (meta.get("thumbnail_file") or meta.get("thumbnail") or "").strip() or None
+        thumb_file_meta: dict[str, Any] | None = None
+        if thumb_name:
+            thumb_file_meta = images_by_name.get(thumb_name.lower())
+            if thumb_file_meta is None:
+                warnings.append(f"Thumbnail '{thumb_name}' referenced by '{v_name}' not found in Export folder; proceeding without it.")
+        else:
+            thumb_file_meta = images_by_stem.get(v_stem)
+            if thumb_file_meta:
+                thumb_name = thumb_file_meta["name"]
+
+        overrides = meta.get("per_page_overrides") or {}
+        if not isinstance(overrides, dict):
+            overrides = {}
+
+        jobs.append(
+            VideoJob(
+                drive_file_id=v_id,
+                file_name=v_name,
+                mime_type=video.get("mimeType") or "video/mp4",
+                page_slots=page_slots,
+                video_type=(meta.get("type") or meta.get("video_type") or "auto").strip().lower(),
+                title=(meta.get("title") or "").strip(),
+                description=(meta.get("description") or meta.get("caption") or "").strip(),
+                scheduled_time_raw=meta.get("scheduled_time"),
+                thumbnail_file=thumb_name,
+                sidecar_file_id=sidecar_id,
+                thumbnail_file_id=thumb_file_meta["id"] if thumb_file_meta else None,
+                per_page_overrides={k.lower(): v for k, v in overrides.items() if isinstance(v, dict)},
+                metadata_source=source_label,
+            )
+        )
+
+    return jobs, warnings
+
+
+def detect_video_type(video_path: Path, requested_type: str, default_type: str = "auto") -> str:
+    """Resolve 'reel' vs 'video'. Explicit value wins; 'auto' inspects with ffprobe if present."""
+    choice = (requested_type or default_type or "auto").strip().lower()
+    if choice in {"reel", "video"}:
+        return choice
+
+    try:
+        proc = subprocess.run(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=width,height:format=duration",
+                "-of", "json",
+                str(video_path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            info = json.loads(proc.stdout)
+            stream = (info.get("streams") or [{}])[0]
+            width = int(stream.get("width") or 0)
+            height = int(stream.get("height") or 0)
+            duration = float((info.get("format") or {}).get("duration") or 0.0)
+            if width > 0 and height > width and 3.0 <= duration <= 90.0:
+                ratio = height / width
+                if 1.5 <= ratio <= 2.1:
+                    return "reel"
+            return "video"
+    except FileNotFoundError:
+        print("  [info] ffprobe not installed; auto-type defaults to 'video'. Set \"type\": \"reel\" explicitly for Reels.")
+    except Exception as exc:
+        print(f"  [warn] ffprobe failed ({exc}); defaulting auto-type to 'video'.")
+
+    return "video"
+
+
+class DriveClient:
+    """Minimal Google Drive v3 client authenticated via Service Account JSON."""
+
+    SCOPES = ["https://www.googleapis.com/auth/drive"]
+
+    def __init__(self, service_account_raw: str):
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+
+        raw = service_account_raw.strip()
+        if raw.startswith("{"):
+            info = json.loads(raw)
+        else:
+            info = json.loads(Path(raw).read_text(encoding="utf-8"))
+
+        creds = service_account.Credentials.from_service_account_info(info, scopes=self.SCOPES)
+        self.service = build("drive", "v3", credentials=creds, cache_discovery=False)
+
+    def list_folder(self, folder_id: str) -> list[dict[str, Any]]:
+        results: list[dict[str, Any]] = []
+        page_token: str | None = None
+        query = f"'{folder_id}' in parents and trashed = false and mimeType != '{GOOGLE_FOLDER_MIME}'"
+        while True:
+            resp = (
+                self.service.files()
+                .list(
+                    q=query,
+                    fields="nextPageToken, files(id, name, mimeType, size, parents)",
+                    pageSize=100,
+                    pageToken=page_token,
+                    supportsAllDrives=True,
+                    includeItemsFromAllDrives=True,
+                )
+                .execute()
+            )
+            results.extend(resp.get("files", []))
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                break
+        return results
+
+    def download_bytes(self, file_id: str) -> bytes:
+        from googleapiclient.http import MediaIoBaseDownload
+
+        buf = io.BytesIO()
+        req = self.service.files().get_media(fileId=file_id, supportsAllDrives=True)
+        downloader = MediaIoBaseDownload(buf, req)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        return buf.getvalue()
+
+    def export_sheet_csv(self, file_id: str) -> str:
+        data = self.service.files().export_media(fileId=file_id, mimeType="text/csv").execute()
+        return data.decode("utf-8-sig")
+
+    def download_to_file(self, file_id: str, dest: Path) -> None:
+        from googleapiclient.http import MediaIoBaseDownload
+
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        req = self.service.files().get_media(fileId=file_id, supportsAllDrives=True)
+        with open(dest, "wb") as fh:
+            downloader = MediaIoBaseDownload(fh, req, chunksize=CHUNK_SIZE_BYTES)
+            done = False
+            while not done:
+                _, done = downloader.next_chunk()
+
+    def move_to_folder(self, file_id: str, target_folder_id: str, current_parents: list[str] | None = None) -> None:
+        remove_parents = ",".join(p for p in (current_parents or []) if p != target_folder_id)
+        kwargs: dict[str, Any] = {
+            "fileId": file_id,
+            "addParents": target_folder_id,
+            "fields": "id, parents",
+            "supportsAllDrives": True,
+        }
+        if remove_parents:
+            kwargs["removeParents"] = remove_parents
+        self.service.files().update(**kwargs).execute()
+
+
+class MetaGraphClient:
+    """Official Meta Graph API v27.0 client for Facebook Page video & Reel scheduling."""
+
+    def __init__(self, version: str = DEFAULT_GRAPH_VERSION, app_id: str = "", app_secret: str = ""):
+        import requests
+
+        self.requests = requests
+        self.version = version
+        self.graph_base = f"https://graph.facebook.com/{version}"
+        self.rupload_base = f"https://rupload.facebook.com/video-upload/{version}"
+        self.app_id = app_id.strip()
+        self.app_secret = app_secret.strip()
+
+    def _inspect_usage_headers(self, headers: Any) -> None:
+        for header_name in ("X-Business-Use-Case-Usage", "X-App-Usage"):
+            raw = headers.get(header_name)
+            if not raw:
+                continue
+            try:
+                parsed = json.loads(raw)
+                values: list[int] = []
+                if isinstance(parsed, dict):
+                    for v in parsed.values():
+                        if isinstance(v, (int, float)):
+                            values.append(int(v))
+                        elif isinstance(v, list):
+                            for entry in v:
+                                if isinstance(entry, dict):
+                                    for metric in ("call_count", "total_cputime", "total_time"):
+                                        if isinstance(entry.get(metric), (int, float)):
+                                            values.append(int(entry[metric]))
+                if values and max(values) >= 85:
+                    print(f"  [warn] Meta {header_name} reached {max(values)}%; pausing 10s.")
+                    time.sleep(10)
+            except Exception:
+                pass
+
+    def _raise_if_error(self, resp: Any, secrets_to_hide: list[str]) -> dict[str, Any]:
+        self._inspect_usage_headers(resp.headers)
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"raw_text": resp.text[:400]}
+
+        if resp.status_code >= 400 or (isinstance(body, dict) and "error" in body):
+            err = body.get("error", {}) if isinstance(body, dict) else {}
+            code = err.get("code")
+            subcode = err.get("error_subcode")
+            raw_msg = err.get("message") or str(body)
+            safe_msg = redact_secrets(raw_msg, secrets_to_hide)
+            raise MetaAPIError(
+                f"Meta Graph API error (HTTP {resp.status_code}, code={code}, subcode={subcode}): {safe_msg}",
+                code=code,
+                subcode=subcode,
+                category=classify_meta_error(code),
+            )
+        return body
+
+    def check_page_token(self, page: PageConfig) -> dict[str, Any]:
+        secrets = [page.token, self.app_secret]
+        resp = self.requests.get(
+            f"{self.graph_base}/{page.page_id}",
+            params={"fields": "id,name", "access_token": page.token},
+            timeout=30,
+        )
+        page_info = self._raise_if_error(resp, secrets)
+
+        sched_resp = self.requests.get(
+            f"{self.graph_base}/{page.page_id}/scheduled_posts",
+            params={"limit": 1, "access_token": page.token},
+            timeout=30,
+        )
+        self._raise_if_error(sched_resp, secrets)
+
+        result: dict[str, Any] = {
+            "slot": page.slot,
+            "page_id": page_info.get("id", page.page_id),
+            "page_name": page_info.get("name", page.name),
+            "token_masked": mask_token(page.token),
+            "read_only_ok": True,
+        }
+
+        if self.app_id and self.app_secret:
+            dbg_resp = self.requests.get(
+                f"{self.graph_base}/debug_token",
+                params={
+                    "input_token": page.token,
+                    "access_token": f"{self.app_id}|{self.app_secret}",
+                },
+                timeout=30,
+            )
+            dbg_body = self._raise_if_error(dbg_resp, secrets).get("data", {})
+            result["is_valid"] = dbg_body.get("is_valid")
+            result["type"] = dbg_body.get("type")
+            result["expires_at"] = dbg_body.get("expires_at")
+            result["never_expires"] = dbg_body.get("expires_at") == 0
+            result["scopes"] = dbg_body.get("scopes", [])
+
+        return result
+
+    def upload_thumbnail(self, video_id: str, token: str, thumbnail_path: Path) -> str:
+        if thumbnail_path.stat().st_size > MAX_THUMBNAIL_BYTES:
+            return "skipped_too_large"
+        with open(thumbnail_path, "rb") as fh:
+            resp = self.requests.post(
+                f"{self.graph_base}/{video_id}/thumbnails",
+                data={"is_preferred": "true", "access_token": token},
+                files={"source": (thumbnail_path.name, fh)},
+                timeout=60,
+            )
+        self._raise_if_error(resp, [token, self.app_secret])
+        return "uploaded"
+
+    def schedule_video(
+        self,
+        page_id: str,
+        token: str,
+        video_path: Path,
+        title: str,
+        description: str,
+        scheduled_ts: int,
+        thumbnail_path: Path | None = None,
+    ) -> tuple[str, str]:
+        file_size = video_path.stat().st_size
+        secrets = [token, self.app_secret]
+        use_inline_thumb = (
+            thumbnail_path is not None
+            and thumbnail_path.exists()
+            and thumbnail_path.stat().st_size <= MAX_THUMBNAIL_BYTES
+        )
+
+        if file_size <= MULTIPART_UPLOAD_LIMIT:
+            data: dict[str, Any] = {
+                "access_token": token,
+                "published": "false",
+                "scheduled_publish_time": str(scheduled_ts),
+            }
+            if title:
+                data["title"] = title
+            if description:
+                data["description"] = description
+
+            with open(video_path, "rb") as vf:
+                files: dict[str, Any] = {"source": (video_path.name, vf)}
+                tf = None
+                try:
+                    if use_inline_thumb and thumbnail_path is not None:
+                        tf = open(thumbnail_path, "rb")
+                        files["thumb"] = (thumbnail_path.name, tf)
+                    resp = self.requests.post(
+                        f"{self.graph_base}/{page_id}/videos",
+                        data=data,
+                        files=files,
+                        timeout=300,
+                    )
+                finally:
+                    if tf is not None:
+                        tf.close()
+            body = self._raise_if_error(resp, secrets)
+            video_id = str(body["id"])
+            thumb_status = "uploaded_inline" if use_inline_thumb else "none"
+            return video_id, thumb_status
+
+        # Chunked resumable upload for larger video files (> 20 MB)
+        start_resp = self.requests.post(
+            f"{self.graph_base}/{page_id}/videos",
+            data={
+                "upload_phase": "start",
+                "file_size": str(file_size),
+                "access_token": token,
+            },
+            timeout=60,
+        )
+        start_data = self._raise_if_error(start_resp, secrets)
+        upload_session_id = start_data["upload_session_id"]
+        video_id = str(start_data["video_id"])
+        start_offset = int(start_data["start_offset"])
+        end_offset = int(start_data["end_offset"])
+
+        with open(video_path, "rb") as vf:
+            while start_offset < end_offset:
+                vf.seek(start_offset)
+                chunk = vf.read(end_offset - start_offset)
+                transfer_resp = self.requests.post(
+                    f"{self.graph_base}/{page_id}/videos",
+                    data={
+                        "upload_phase": "transfer",
+                        "upload_session_id": upload_session_id,
+                        "start_offset": str(start_offset),
+                        "access_token": token,
+                    },
+                    files={"video_file_chunk": ("chunk.mp4", chunk, "application/octet-stream")},
+                    timeout=300,
+                )
+                transfer_data = self._raise_if_error(transfer_resp, secrets)
+                start_offset = int(transfer_data["start_offset"])
+                end_offset = int(transfer_data["end_offset"])
+
+        finish_data: dict[str, Any] = {
+            "upload_phase": "finish",
+            "upload_session_id": upload_session_id,
+            "published": "false",
+            "scheduled_publish_time": str(scheduled_ts),
+            "access_token": token,
+        }
+        if title:
+            finish_data["title"] = title
+        if description:
+            finish_data["description"] = description
+
+        finish_resp = self.requests.post(f"{self.graph_base}/{page_id}/videos", data=finish_data, timeout=120)
+        self._raise_if_error(finish_resp, secrets)
+
+        thumb_status = "none"
+        if use_inline_thumb and thumbnail_path is not None:
+            try:
+                thumb_status = self.upload_thumbnail(video_id, token, thumbnail_path)
+            except MetaAPIError as exc:
+                print(f"  [warn] Video scheduled ({video_id}), but thumbnail upload failed: {exc}")
+                thumb_status = f"failed:{exc.code}"
+        return video_id, thumb_status
+
+    def schedule_reel(
+        self,
+        page_id: str,
+        token: str,
+        video_path: Path,
+        title: str,
+        description: str,
+        scheduled_ts: int,
+        thumbnail_path: Path | None = None,
+    ) -> tuple[str, str]:
+        file_size = video_path.stat().st_size
+        secrets = [token, self.app_secret]
+
+        # Step 1: Initialize Reel upload session
+        start_resp = self.requests.post(
+            f"{self.graph_base}/{page_id}/video_reels",
+            json={"upload_phase": "start", "access_token": token},
+            timeout=60,
+        )
+        start_data = self._raise_if_error(start_resp, secrets)
+        video_id = str(start_data["video_id"])
+
+        # Step 2: Upload binary bytes to rupload.facebook.com
+        with open(video_path, "rb") as vf:
+            upload_resp = self.requests.post(
+                f"{self.rupload_base}/{video_id}",
+                headers={
+                    "Authorization": f"OAuth {token}",
+                    "offset": "0",
+                    "file_size": str(file_size),
+                    "Content-Type": "application/octet-stream",
+                },
+                data=vf,
+                timeout=600,
+            )
+        self._raise_if_error(upload_resp, secrets)
+
+        # Wait briefly for uploading_phase completion (bounded polling)
+        for _ in range(12):
+            st_resp = self.requests.get(
+                f"{self.graph_base}/{video_id}",
+                params={"fields": "status", "access_token": token},
+                timeout=30,
+            )
+            st_data = self._raise_if_error(st_resp, secrets)
+            status = st_data.get("status", {})
+            upload_status = (status.get("uploading_phase") or {}).get("status")
+            proc_err = (status.get("processing_phase") or {}).get("error")
+            if proc_err:
+                raise MetaAPIError(
+                    f"Reel processing error for {video_id}: {redact_secrets(str(proc_err), secrets)}",
+                    category="processing_error",
+                )
+            if upload_status == "complete":
+                break
+            time.sleep(5)
+
+        # Step 3: Finish & schedule Reel
+        finish_params: dict[str, Any] = {
+            "access_token": token,
+            "video_id": video_id,
+            "upload_phase": "finish",
+            "video_state": "SCHEDULED",
+            "scheduled_publish_time": str(scheduled_ts),
+        }
+        if description:
+            finish_params["description"] = description
+        if title:
+            finish_params["title"] = title
+
+        finish_resp = self.requests.post(
+            f"{self.graph_base}/{page_id}/video_reels",
+            params=finish_params,
+            timeout=120,
+        )
+        self._raise_if_error(finish_resp, secrets)
+
+        # Optional best-effort thumbnail upload (Meta Reels custom cover support can vary)
+        thumb_status = "none"
+        if thumbnail_path is not None and thumbnail_path.exists():
+            try:
+                thumb_status = self.upload_thumbnail(video_id, token, thumbnail_path)
+            except MetaAPIError as exc:
+                print(
+                    f"  [warn] Reel {video_id} scheduled successfully, but Meta rejected custom thumbnail "
+                    f"(code={exc.code}). Continuing cleanly."
+                )
+                thumb_status = f"rejected:{exc.code}"
+
+        return video_id, thumb_status
+
+
+def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
+    active = [p for p in pages if p.page_id and p.token]
+    if not active:
+        print("No Facebook Page credentials configured (FB_PAGE_*_ID / FB_PAGE_*_TOKEN).")
+        return 1
+
+    failures = 0
+    for page in active:
+        try:
+            info = meta.check_page_token(page)
+            expiry_note = ""
+            if "never_expires" in info:
+                expiry_note = f", never_expires={info['never_expires']}, scopes={info.get('scopes', [])}"
+            print(
+                f"[PASS] {info['slot']}: {info['page_name']} (ID={info['page_id']}, "
+                f"token={info['token_masked']}{expiry_note})"
+            )
+        except MetaAPIError as exc:
+            print(f"[FAIL] {page.slot}: {exc}")
+            failures += 1
+    return 1 if failures else 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Schedule Google Drive videos to Facebook Pages via Meta Graph API v27.0.")
+    parser.add_argument("--dry-run", action="store_true", help="Validate Drive files, metadata, and schedules without uploading.")
+    parser.add_argument("--check-tokens", action="store_true", help="Run read-only Facebook token checks and exit.")
+    parser.add_argument("--allow-unconfigured", action="store_true", help="Exit 0 with a message if required secrets are not yet set.")
+    parser.add_argument("--config", type=Path, default=None, help="Path to pages.json config file.")
+    parser.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH, help="Path to scheduled_log.json state file.")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    cfg, pages = load_config(args.config)
+    tz_name = cfg.get("timezone", DEFAULT_TIMEZONE)
+    graph_version = os.environ.get("GRAPH_API_VERSION", cfg.get("graph_api_version", DEFAULT_GRAPH_VERSION)).strip() or DEFAULT_GRAPH_VERSION
+    app_id = os.environ.get("META_APP_ID", "")
+    app_secret = os.environ.get("META_APP_SECRET", "")
+
+    export_folder_id = os.environ.get("GDRIVE_EXPORT_FOLDER_ID", "").strip()
+    done_folder_id = os.environ.get("GDRIVE_DONE_FOLDER_ID", "").strip()
+    sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+
+    if args.check_tokens:
+        missing_tokens = not any(p.page_id and p.token for p in pages)
+        if missing_tokens and args.allow_unconfigured:
+            print("Setup incomplete: add FB_PAGE_*_ID and FB_PAGE_*_TOKEN secrets in GitHub Settings -> Secrets -> Actions.")
+            return 0
+        meta = MetaGraphClient(version=graph_version, app_id=app_id, app_secret=app_secret)
+        return run_check_tokens(meta, pages)
+
+    missing_drive = [name for name, val in [("GDRIVE_SERVICE_ACCOUNT_JSON", sa_json), ("GDRIVE_EXPORT_FOLDER_ID", export_folder_id)] if not val]
+    if missing_drive:
+        msg = f"Missing required Google Drive secret(s): {', '.join(missing_drive)}"
+        if args.allow_unconfigured:
+            print(f"{msg}. Add them in GitHub Settings -> Secrets and variables -> Actions.")
+            return 0
+        print(f"[ERROR] {msg}", file=sys.stderr)
+        return 1
+
+    if not args.dry_run and not any(p.page_id and p.token for p in pages):
+        msg = "Missing Facebook Page secrets (FB_PAGE_*_ID / FB_PAGE_*_TOKEN)."
+        if args.allow_unconfigured:
+            print(f"{msg} Add them in GitHub Settings -> Secrets and variables -> Actions.")
+            return 0
+        print(f"[ERROR] {msg}", file=sys.stderr)
+        return 1
+
+    meta = MetaGraphClient(version=graph_version, app_id=app_id, app_secret=app_secret) if not args.dry_run else None
+    pages_by_slot = {p.slot: p for p in pages}
+    state = load_state(args.state)
+    already_done = scheduled_keys(state)
+
+    drive = DriveClient(sa_json)
+    files = drive.list_folder(export_folder_id)
+    files_by_id = {f["id"]: f for f in files}
+    print(f"Found {len(files)} file(s) in Drive Export folder.")
+
+    sidecar_json: dict[str, dict[str, Any]] = {}
+    csv_rows: dict[str, dict[str, Any]] = {}
+
+    for f in files:
+        name = (f.get("name") or "").strip()
+        lower = name.lower()
+        mime = f.get("mimeType") or ""
+        try:
+            if lower.endswith(".json") and lower not in {"scheduled_log.json", "pages.json"}:
+                content = drive.download_bytes(f["id"]).decode("utf-8-sig")
+                parsed = json.loads(content)
+                if isinstance(parsed, dict):
+                    sidecar_json[f["id"]] = parsed
+            elif lower in CSV_META_NAMES:
+                content = drive.download_bytes(f["id"]).decode("utf-8-sig")
+                csv_rows.update(parse_csv_metadata(content))
+            elif mime == GOOGLE_SHEET_MIME and Path(lower).stem in SHEET_META_NAMES:
+                content = drive.export_sheet_csv(f["id"])
+                csv_rows.update(parse_csv_metadata(content))
+        except Exception as exc:
+            print(f"[warn] Could not read metadata file '{name}': {exc}")
+
+    jobs, warnings = build_jobs_from_drive_listing(files, sidecar_json, csv_rows, pages)
+    for w in warnings:
+        print(f"[warn] {w}")
+
+    if not jobs:
+        print("No runnable video jobs found.")
+        return 0
+
+    blocked_pages: set[str] = set()
+    failures = 0
+    scheduled_count = 0
+    pending_thumb_ids: set[str] = set()
+    completed_jobs: list[VideoJob] = []
+
+    with tempfile.TemporaryDirectory(prefix="fb_sched_") as tmp_dir_str:
+        tmp_dir = Path(tmp_dir_str)
+        for job in jobs:
+            pending_slots = [slot for slot in job.page_slots if f"{job.drive_file_id}:{slot}" not in already_done]
+            if not pending_slots:
+                print(f"[skip] '{job.file_name}' already scheduled on all target pages ({', '.join(job.page_slots)}).")
+                completed_jobs.append(job)
+                continue
+
+            print(f"\nProcessing '{job.file_name}' ({job.metadata_source}) -> pages: {', '.join(pending_slots)}")
+            local_video = tmp_dir / Path(job.file_name).name
+            local_thumb: Path | None = None
+
+            if not args.dry_run:
+                drive.download_to_file(job.drive_file_id, local_video)
+                if job.thumbnail_file_id and job.thumbnail_file:
+                    local_thumb = tmp_dir / Path(job.thumbnail_file).name
+                    drive.download_to_file(job.thumbnail_file_id, local_thumb)
+
+            all_slots_succeeded = True
+            for slot in pending_slots:
+                page = pages_by_slot.get(slot)
+                if page is None:
+                    print(f"  [error] Page slot '{slot}' missing in config.")
+                    all_slots_succeeded = False
+                    failures += 1
+                    continue
+                if slot in blocked_pages:
+                    print(f"  [skip] Page slot '{slot}' paused due to earlier token/policy error.")
+                    all_slots_succeeded = False
+                    continue
+
+                override = job.per_page_overrides.get(slot.lower(), {})
+                title = str(override.get("title", job.title)).strip()
+                description = str(override.get("description", job.description)).strip()
+                raw_time = override.get("scheduled_time", job.scheduled_time_raw)
+                req_type = str(override.get("type", job.video_type or page.default_type)).strip().lower()
+
+                try:
+                    scheduled_ts = parse_scheduled_time(raw_time, tz_name)
+                except ValueError as exc:
+                    print(f"  [error] {slot}: {exc}")
+                    all_slots_succeeded = False
+                    failures += 1
+                    continue
+
+                effective_type = (
+                    detect_video_type(local_video, req_type, page.default_type)
+                    if not args.dry_run and local_video.exists()
+                    else (req_type if req_type in {"reel", "video"} else "video")
+                )
+
+                win_status, win_msg = validate_schedule_window(scheduled_ts, effective_type)
+                if win_status == "too_soon":
+                    print(f"  [error] {slot}: {win_msg}")
+                    all_slots_succeeded = False
+                    failures += 1
+                    continue
+                if win_status == "too_far":
+                    print(f"  [defer] {slot}: {win_msg}")
+                    all_slots_succeeded = False
+                    continue
+                if win_msg:
+                    print(f"  [warn] {slot}: {win_msg}")
+
+                if args.dry_run:
+                    print(
+                        f"  [dry-run OK] {slot} ({page.name or page.page_id or 'unconfigured'}): "
+                        f"type={effective_type}, time={format_ist(scheduled_ts, tz_name)}, "
+                        f"title={title!r}, thumb={job.thumbnail_file or 'none'}"
+                    )
+                    continue
+
+                if not page.page_id or not page.token:
+                    print(f"  [error] {slot}: missing {page.page_id_env} or {page.token_env}.")
+                    all_slots_succeeded = False
+                    failures += 1
+                    continue
+
+                try:
+                    if effective_type == "reel":
+                        fb_video_id, thumb_status = meta.schedule_reel(
+                            page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
+                        )
+                    else:
+                        fb_video_id, thumb_status = meta.schedule_video(
+                            page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
+                        )
+                except MetaAPIError as exc:
+                    print(f"  [error] {slot}: {exc}")
+                    if exc.category in {"token_invalid", "permission_error", "policy_block"}:
+                        blocked_pages.add(slot)
+                    all_slots_succeeded = False
+                    failures += 1
+                    continue
+
+                record = {
+                    "drive_file_id": job.drive_file_id,
+                    "file_name": job.file_name,
+                    "page_slot": slot,
+                    "page_id": page.page_id,
+                    "video_type": effective_type,
+                    "fb_video_id": fb_video_id,
+                    "scheduled_publish_time": scheduled_ts,
+                    "scheduled_time_local": format_ist(scheduled_ts, tz_name),
+                    "scheduled_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "thumbnail_status": thumb_status,
+                }
+                state["scheduled"].append(record)
+                already_done.add(f"{job.drive_file_id}:{slot}")
+                save_state(args.state, state)
+                scheduled_count += 1
+                print(
+                    f"  [OK] {slot}: scheduled {effective_type} fb_video_id={fb_video_id} "
+                    f"for {record['scheduled_time_local']} (thumb={thumb_status})"
+                )
+
+            if not args.dry_run:
+                if all_slots_succeeded:
+                    completed_jobs.append(job)
+                elif job.thumbnail_file_id:
+                    pending_thumb_ids.add(job.thumbnail_file_id)
+
+    if not args.dry_run and done_folder_id and completed_jobs:
+        for job in completed_jobs:
+            ids_to_move = [job.drive_file_id]
+            if job.sidecar_file_id:
+                ids_to_move.append(job.sidecar_file_id)
+            if job.thumbnail_file_id and job.thumbnail_file_id not in pending_thumb_ids:
+                ids_to_move.append(job.thumbnail_file_id)
+            for fid in ids_to_move:
+                fmeta = files_by_id.get(fid)
+                if not fmeta:
+                    continue
+                try:
+                    drive.move_to_folder(fid, done_folder_id, fmeta.get("parents"))
+                    print(f"  [moved] '{fmeta.get('name', fid)}' -> Done folder.")
+                except Exception as exc:
+                    print(f"  [warn] Could not move '{fmeta.get('name', fid)}' to Done folder: {exc}")
+
+    print(f"\nSummary: scheduled={scheduled_count}, failures={failures}, dry_run={args.dry_run}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

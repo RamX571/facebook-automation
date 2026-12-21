@@ -1,0 +1,31 @@
+{
+  "graph_api_version": "v27.0",
+  "timezone": "Asia/Kolkata",
+  "default_type": "auto",
+  "pages": [
+    {
+      "slot": "page1",
+      "name": "Page 1 Name (optional)",
+      "page_id_env": "FB_PAGE_1_ID",
+      "token_env": "FB_PAGE_1_TOKEN",
+      "name_env": "FB_PAGE_1_NAME",
+      "default_type": "auto"
+    },
+    {
+      "slot": "page2",
+      "name": "Page 2 Name (optional)",
+      "page_id_env": "FB_PAGE_2_ID",
+      "token_env": "FB_PAGE_2_TOKEN",
+      "name_env": "FB_PAGE_2_NAME",
+      "default_type": "auto"
+    },
+    {
+      "slot": "page3",
+      "name": "Page 3 Name (optional)",
+      "page_id_env": "FB_PAGE_3_ID",
+      "token_env": "FB_PAGE_3_TOKEN",
+      "name_env": "FB_PAGE_3_NAME",
+      "default_type": "auto"
+    }
+  ]
+}

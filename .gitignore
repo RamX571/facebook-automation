@@ -1,0 +1,29 @@
+# Secrets & local env files (NEVER commit!)
+*.env
+.env.*
+meta_fb_secrets.env
+config/secrets.*
+credentials*.json
+service_account*.json
+gdrive_service_account*.json
+token*.json
+
+# Temporary downloads & runtime files
+downloads/
+tmp/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.m4v
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
