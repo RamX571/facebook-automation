@@ -212,6 +212,50 @@ class SchedulerHelpersTest(unittest.TestCase):
             ],
         )
 
+    def test_duplicate_detection_against_existing_fb_media(self):
+        existing = [
+            {
+                "id": "9991",
+                "source": "reel",
+                "title": "INSANE MODE: Only 3% Track The Gold Ball On Their First Try",
+                "description": "Only 3% of people track the gold ball without blinking!",
+            },
+            {
+                "id": "9992",
+                "source": "video",
+                "title": "",
+                "description": (
+                    "We all grew up thinking Monopoly was just a fun way to bankrupt "
+                    "our siblings on rainy weekends. Almost nobody knows it was actually invented in 1904."
+                ),
+            },
+        ]
+        # Matches by title even with emojis stripped
+        hit1 = scheduler.is_duplicate_of_existing(
+            "INSANE MODE: Only 3% Track The Gold Ball On Their First Try 👀🔥",
+            "Different caption body",
+            existing,
+        )
+        self.assertIsNotNone(hit1)
+        self.assertEqual(hit1["id"], "9991")
+
+        # Matches by caption prefix when title differs/missing
+        hit2 = scheduler.is_duplicate_of_existing(
+            "Completely New Title",
+            "We all grew up thinking Monopoly was just a fun way to bankrupt our siblings on rainy weekends. Extra text #monopoly",
+            existing,
+        )
+        self.assertIsNotNone(hit2)
+        self.assertEqual(hit2["id"], "9992")
+
+        # Non-matching video returns None
+        miss = scheduler.is_duplicate_of_existing(
+            "Can You Pause This Vintage 1940s Gas Pump At 100% Alignment?",
+            "99% of people miss this classic 1940s American gas pump by a split second!",
+            existing,
+        )
+        self.assertIsNone(miss)
+
 
 if __name__ == "__main__":
     unittest.main()

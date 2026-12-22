@@ -442,6 +442,43 @@ def build_jobs_from_drive_listing(
     return jobs, warnings
 
 
+def normalize_match_text(text: str) -> str:
+    """Normalize titles/captions for duplicate detection against existing Facebook posts."""
+    if not text:
+        return ""
+    cleaned = re.sub(r"#[A-Za-z0-9_]+", " ", text.lower())
+    cleaned = re.sub(r"[^a-z0-9\s]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def is_duplicate_of_existing(
+    title: str,
+    description: str,
+    existing_items: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Return the matching Facebook media item if title/caption already exists on the Page."""
+    norm_title = normalize_match_text(title)
+    norm_desc = normalize_match_text(description)
+    desc_prefix = norm_desc[:80].strip()
+
+    for item in existing_items:
+        ex_title = normalize_match_text(item.get("title") or "")
+        ex_desc = normalize_match_text(item.get("description") or "")
+
+        if len(norm_title) >= 15:
+            if ex_title and norm_title == ex_title:
+                return item
+            if ex_desc and norm_title in ex_desc:
+                return item
+        if len(ex_title) >= 25 and norm_desc and ex_title in norm_desc:
+            return item
+        if len(desc_prefix) >= 35 and ex_desc:
+            ex_prefix = ex_desc[:80].strip()
+            if desc_prefix == ex_prefix or desc_prefix in ex_desc:
+                return item
+    return None
+
+
 def natural_sort_key(name: str) -> list[Any]:
     """Sort names like video_1, video_2, video_10 in numeric order."""
     return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
@@ -894,6 +931,96 @@ class MetaGraphClient:
 
         return result
 
+    def _get_paginated(
+        self,
+        url: str,
+        params: dict[str, Any],
+        secrets: list[str],
+        max_pages: int = 5,
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        next_url: str | None = url
+        next_params: dict[str, Any] | None = params
+        for _ in range(max_pages):
+            if not next_url:
+                break
+            resp = self.requests.get(next_url, params=next_params, timeout=30)
+            body = self._raise_if_error(resp, secrets)
+            items.extend(body.get("data") or [])
+            next_url = (body.get("paging") or {}).get("next")
+            next_params = None
+        return items
+
+    def list_existing_media(self, page: PageConfig, max_pages: int = 5) -> list[dict[str, Any]]:
+        """Read-only fetch of existing Reels, videos, and scheduled posts for a Page."""
+        secrets = [page.token, self.app_secret]
+        by_id: dict[str, dict[str, Any]] = {}
+
+        endpoints = [
+            (
+                "reel",
+                f"{self.graph_base}/{page.page_id}/video_reels",
+                {
+                    "fields": "id,title,description,created_time,status,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+            (
+                "video",
+                f"{self.graph_base}/{page.page_id}/videos",
+                {
+                    "fields": "id,title,description,created_time,published,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+            (
+                "scheduled_post",
+                f"{self.graph_base}/{page.page_id}/scheduled_posts",
+                {
+                    "fields": "id,message,created_time,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+        ]
+
+        for source, url, params in endpoints:
+            try:
+                rows = self._get_paginated(url, params, secrets, max_pages=max_pages)
+            except MetaAPIError as exc:
+                print(f"  [warn] {page.slot}: could not list /{source} ({exc.code}): {exc}")
+                continue
+
+            for row in rows:
+                item_id = str(row.get("id") or "")
+                if not item_id:
+                    continue
+                existing = by_id.get(item_id, {})
+                title = (row.get("title") or existing.get("title") or "").strip()
+                desc = (row.get("description") or row.get("message") or existing.get("description") or "").strip()
+                sched_ts = row.get("scheduled_publish_time") or existing.get("scheduled_publish_time")
+                if isinstance(sched_ts, str) and sched_ts.isdigit():
+                    sched_ts = int(sched_ts)
+                published = row.get("published")
+                if published is None:
+                    published = existing.get("published")
+                if source == "scheduled_post":
+                    published = False
+                by_id[item_id] = {
+                    "id": item_id,
+                    "source": existing.get("source") or source,
+                    "title": title,
+                    "description": desc,
+                    "created_time": row.get("created_time") or existing.get("created_time") or "",
+                    "published": published,
+                    "scheduled_publish_time": sched_ts,
+                    "status": row.get("status") or existing.get("status"),
+                }
+
+        return sorted(by_id.values(), key=lambda x: x.get("created_time") or "", reverse=True)
+
     def upload_thumbnail(self, video_id: str, token: str, thumbnail_path: Path) -> str:
         if thumbnail_path.stat().st_size > MAX_THUMBNAIL_BYTES:
             return "skipped_too_large"
@@ -1108,6 +1235,23 @@ class MetaGraphClient:
         return video_id, thumb_status
 
 
+def _summarize_media_item(item: dict[str, Any]) -> str:
+    raw_text = item.get("title") or item.get("description") or ""
+    snippet = re.sub(r"\s+", " ", raw_text).strip()[:120]
+    pub = item.get("published")
+    sched_ts = item.get("scheduled_publish_time")
+    if sched_ts:
+        state_label = f"scheduled={sched_ts}"
+    elif pub is False:
+        state_label = "unpublished"
+    else:
+        state_label = "published"
+    return (
+        f"    - [{item.get('source')}] id={item.get('id')} {state_label} "
+        f"created={item.get('created_time', '')} text={snippet!r}"
+    )
+
+
 def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
     active = [p for p in pages if p.page_id and p.token]
     if not active:
@@ -1126,6 +1270,14 @@ def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
                 f"[PASS] {info['slot']}: {info['page_name']}{mode_tag} (ID={info['page_id']}, "
                 f"token={info['token_masked']}{expiry_note})"
             )
+            media = meta.list_existing_media(page)
+            sched_count = sum(1 for m in media if m.get("scheduled_publish_time") or m.get("published") is False)
+            pub_count = len(media) - sched_count
+            print(f"  [EXISTING] {page.slot}: total={len(media)} (published={pub_count}, scheduled_or_unpub={sched_count})")
+            for item in media[:60]:
+                print(_summarize_media_item(item))
+            if len(media) > 60:
+                print(f"    ... ({len(media) - 60} more item(s) omitted)")
         except MetaAPIError as exc:
             print(f"[FAIL] {page.slot}: {exc}")
             failures += 1
@@ -1150,16 +1302,27 @@ def run_per_page_queue(
     failures = 0
     scheduled_count = 0
     preview_count = 0
+    skipped_existing_count = 0
 
     with tempfile.TemporaryDirectory(prefix="fb_sched_") as tmp_dir_str:
         tmp_dir = Path(tmp_dir_str)
         for page in enabled_pages:
             print(f"\n=== {page.slot}: {page.name} (folder={page.export_folder_id}) ===")
+            existing_fb_media: list[dict[str, Any]] = []
+            if meta is not None and page.page_id and page.token:
+                existing_fb_media = meta.list_existing_media(page)
+                print(f"  Found {len(existing_fb_media)} existing Reel(s)/video(s)/scheduled post(s) on Facebook.")
+
             existing_ts = [
                 int(entry["scheduled_publish_time"])
                 for entry in state.get("scheduled", [])
                 if entry.get("page_slot") == page.slot and entry.get("scheduled_publish_time")
             ]
+            for item in existing_fb_media:
+                sched_ts = item.get("scheduled_publish_time")
+                if isinstance(sched_ts, int):
+                    existing_ts.append(sched_ts)
+
             max_lead = MAX_REEL_LEAD_SECONDS if page.default_type == "reel" else MAX_VIDEO_LEAD_SECONDS
             try:
                 slots = generate_next_slots(
@@ -1227,6 +1390,34 @@ def run_per_page_queue(
                     print(f"  [error] '{sub_name}': parsed empty title and caption from metadata; stopping {page.slot}.")
                     failures += 1
                     break
+
+                if existing_fb_media:
+                    dup_match = is_duplicate_of_existing(title, description, existing_fb_media)
+                    if dup_match is not None:
+                        skipped_existing_count += 1
+                        print(
+                            f"  [skip-existing] {sub_name}/{video_meta['name']}: already on Facebook "
+                            f"(id={dup_match.get('id')}, source={dup_match.get('source')}, "
+                            f"created={dup_match.get('created_time', '')})"
+                        )
+                        if not dry_run:
+                            state["scheduled"].append(
+                                {
+                                    "drive_file_id": video_meta["id"],
+                                    "file_name": video_meta["name"],
+                                    "subfolder_name": sub_name,
+                                    "page_slot": page.slot,
+                                    "page_id": page.page_id,
+                                    "fb_video_id": str(dup_match.get("id") or ""),
+                                    "title": title,
+                                    "source": "detected_on_facebook",
+                                    "scheduled_publish_time": dup_match.get("scheduled_publish_time"),
+                                    "detected_at_utc": datetime.now(timezone.utc).isoformat(),
+                                }
+                            )
+                            already_done.add(video_id_key)
+                            save_state(state_path, state)
+                        continue
 
                 scheduled_ts = slots[slot_idx]
                 effective_type = page.default_type if page.default_type in {"reel", "video"} else "reel"
@@ -1312,9 +1503,15 @@ def run_per_page_queue(
                 )
 
     if dry_run:
-        print(f"\nSummary: previewed={preview_count}, scheduled=0, failures={failures}, dry_run=True")
+        print(
+            f"\nSummary: previewed={preview_count}, scheduled=0, "
+            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=True"
+        )
     else:
-        print(f"\nSummary: scheduled={scheduled_count}, failures={failures}, dry_run=False")
+        print(
+            f"\nSummary: scheduled={scheduled_count}, "
+            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=False"
+        )
     return 1 if failures else 0
 
 
