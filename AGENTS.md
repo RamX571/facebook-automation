@@ -1,6 +1,6 @@
-# AGENTS.md — Low-Quota Cloud Agent Start Protocol
+# AGENTS.md — Cloud Agent Start & Quality Protocol
 
-> **Quota Rule (READ FIRST):** Do NOT read `scripts/scheduler.py` (1,124 lines), `README.md`, or `tests/` unless modifying them. Reading this file + `config/pages.json` is enough to start.
+Read `AGENTS.md`, `config/pages.json`, `config/meta_fb_automation_config.md`, and inspect `scripts/scheduler.py` / `.github/workflows/schedule_videos.yml` thoroughly before making changes so everything is implemented professionally and accurately.
 
 ## Repo & Secrets Status (`RamX571/facebook-automation`, private)
 - **Meta App:** `DrivePageAutoScheduler` (ID `1509015648093779`, Development mode, Graph API `v27.0`, Business ID `1694802562239012` / `Que Doc`).
@@ -11,37 +11,37 @@
   - `FB_PAGE_3_{NAME,ID,TOKEN}` → `PauseLock USA` (`1434761316397045`)
   - `FB_PAGE_4_{NAME,ID,TOKEN}` → `Elena` (`1498068426721790`)
   - `FB_PAGE_5_{NAME,ID,TOKEN}` → `"Que Doc "` (`1496423673554416`, trailing space in Meta)
-- **Still needed (1-time Google Drive setup):** `GDRIVE_SERVICE_ACCOUNT_JSON`, `GDRIVE_EXPORT_FOLDER_ID`, optional `GDRIVE_DONE_FOLDER_ID`.
+- **Still needed (1-time Google Drive setup):** `GDRIVE_SERVICE_ACCOUNT_JSON`, `GDRIVE_EXPORT_FOLDER_ID` (and optional `GDRIVE_DONE_FOLDER_ID`, or per-Page folder IDs if Drive uses separate folders).
 - **Token longevity:** `expires_at: 0` (never expires), `data_access_expires_at: 2027-03-22 07:11 IST`. User opted in to **all current & future Pages** during OAuth; for a 6th Page later, run one `GET /v27.0/me/accounts` call, add `FB_PAGE_6_{NAME,ID,TOKEN}` secrets + slot in `config/pages.json` + env in `.github/workflows/schedule_videos.yml`.
 
 ## When the User Types `start` (or `स्टार्ट`)
-Execute in order with minimal tool calls:
-1. **Check GitHub Secrets (names only):** `gh secret list` — confirm Meta secrets exist; note which `GDRIVE_*` secrets are missing. **NEVER ask the user to paste Facebook tokens in chat.**
-2. **Read Google Drive instructions (via `gdrive`):** Search Drive for folder `Facebook` → `Facebook Page` (and its 1st / 2nd / 3rd subfolders / instruction docs). Extract upload rules, Page mapping, video types (Reel vs Video), captions, thumbnails, Done folder, and posting schedule (`Asia/Kolkata`, IST).
-3. **Align repo to Drive instructions:**
-   - Match the Drive folders/rules to `config/pages.json` (`page1`–`page5`).
-   - Only read/edit `scripts/scheduler.py` if Drive uses a different layout (e.g., separate Export folder per Page instead of one shared Export folder).
-   - Update `cron:` in `.github/workflows/schedule_videos.yml` to match Drive cadence (keep 1–4 runs/day max so private-repo GitHub Actions usage stays well under 2,000 free min/month).
-4. **Finish Google Drive secrets:** If `GDRIVE_SERVICE_ACCOUNT_JSON` / `GDRIVE_EXPORT_FOLDER_ID` are missing, guide the user briefly (Service Account key → share Drive folder(s) as Editor → add secrets in GitHub Settings → Secrets → Actions, or via secure credential card). Never commit secrets to Git.
-5. **Verify & Activate (via GitHub Actions `workflow_dispatch`):**
+Handle the full setup thoroughly and professionally:
+1. **Audit repository & GitHub Secrets (names only):** Run `gh secret list` to confirm Meta secrets exist and identify which Google Drive secrets are missing. **NEVER ask the user to paste Facebook tokens in chat.**
+2. **Deep-read Google Drive instructions (via `gdrive`):** Locate and read the user's Google Drive **`Facebook`** folder → **`Facebook Page`** and every subfolder (`1st`, `2nd`, `3rd`, etc.), sheet, JSON, CSV, and instruction document inside it. Extract exact Page mapping, video types (Reel vs Long Video), captions, thumbnails, Done folder, IP/copyright rules, and posting schedule (`Asia/Kolkata`, IST).
+3. **Adapt repo cleanly to match Drive layout:**
+   - Map every Drive folder/video rule to the exact Page slot in `config/pages.json` (`page1`–`page5`).
+   - If Drive uses separate Export/Done folders per Page (or custom metadata formats), cleanly upgrade `scripts/scheduler.py`, update `tests/test_scheduler.py`, run the full unit test suite, and commit/push the tested changes.
+   - Align the `cron:` schedule in `.github/workflows/schedule_videos.yml` with the exact posting cadence and peak windows defined in Drive.
+4. **Complete Google Drive secrets:** Guide the user cleanly through setting `GDRIVE_SERVICE_ACCOUNT_JSON` and the Drive folder ID secret(s) in GitHub Actions Secrets (or via secure credential card). Never commit secrets to Git.
+5. **End-to-end verification (via GitHub Actions `workflow_dispatch`):**
    - Run `check_tokens=true` → confirm all 5 Pages `[PASS]`.
-   - Run `dry_run=true` → confirm Drive files/metadata parse cleanly.
-   - Only after user confirms (or Drive explicitly authorizes live scheduling), run `dry_run=false`.
-6. **Leave it running free:** Scheduled GitHub Actions cron runs autonomously with **0 Antigravity AI quota** and commits `state/scheduled_log.json` to prevent duplicates.
+   - Run `dry_run=true` → inspect logs thoroughly and confirm every video, caption, thumbnail, Page route, and timestamp resolves properly.
+   - Verify **1 single Reel** (including cover/thumbnail behavior) before bulk scheduling, then run `dry_run=false` once approved/aligned with Drive instructions.
+6. **Ongoing automation & reporting:** Keep GitHub Actions cron running autonomously with `state/scheduled_log.json` deduplication, and give concise, actionable status summaries.
 
-## Strict Routing & Reach-First Rules (User Priority #1)
+## Strict Routing & Reach-First Growth Standards (User Priority #1)
 - **Exact Page Routing:** Always upload/schedule each video + metadata **strictly to the matching Facebook Page** named in its Drive subfolder (`1st`/`2nd`/`3rd`/etc.) or metadata (`page`/`pages`). Never cross-post or guess a Page.
-- **Reach & Viral Optimization (Before Scheduling):** Optimize every Reel/Video for **organic Facebook Reach first**:
-  - **Specs & Quality:** `.mp4`, `9:16`, `1080×1920`, `24–60 fps`, no third-party watermarks, original/IP-safe content (copyrighted/reused clips kill reach & monetization).
-  - **Hook & Retention:** Strong visual + curiosity hook in the first 1–2s; keep pacing tight.
-  - **Caption & CTA:** Scroll-stopping first line (survives "...more" cut), short engaging caption + 1 simple question/CTA for comments & shares, and 3–5 niche hashtags (no spam stuffing).
-  - **Cover / Thumbnail:** High-contrast, clean cover (`≤10 MB`); verify Reel thumbnail upload on 1 test Reel before bulk.
-  - **Spacing & Timing:** Never burst uploads back-to-back; space posts hours apart following Drive schedule & target-audience peak windows.
-- **Growth Review:** Track which hooks, video lengths, topics, and time slots get the best reach/engagement (note: `pages_read_engagement` is granted; if deep Reach/Views/Insights metrics are needed via API later, prompt the user to add `read_insights` in Meta App Dashboard → Use cases → Manage Pages).
+- **Reach & Viral Optimization (Before Scheduling):** Optimize every Reel/Video thoroughly for **organic Facebook Reach first**:
+  - **Specs & Quality:** `.mp4`, `9:16`, `1080×1920`, `24–60 fps`, no third-party watermarks, original/IP-safe content (hold copyrighted/reused clips that risk reach or monetization).
+  - **Hook & Retention:** Strong visual + curiosity hook in the first 1–2s; tight pacing, zero dead intros.
+  - **Caption, Title & CTA:** Scroll-stopping first line (survives `...more` cut), concise engaging caption + 1 clear question/CTA to drive comments and shares, and 3–5 targeted niche hashtags (no spam stuffing).
+  - **Cover / Thumbnail:** High-contrast, clean cover (`≤10 MB`) with readable focal point; verify custom Reel thumbnail upload succeeds before relying on it in bulk.
+  - **Spacing & Timing:** Never burst uploads back-to-back; space posts several hours apart at target-audience peak windows.
+- **Analytics & Continuous Improvement:** Review published performance to double down on winning hooks, video lengths, topics, covers, and time slots. (`pages_read_engagement` is active; if deep Reach/Views/Retention Insights are needed via API later, recommend adding `read_insights` in Meta App Dashboard → Use cases → Manage Pages.)
 
 ## Hard Safety Rules
 - NEVER commit `.env`, Service Account JSON, App Secret, or tokens to Git.
 - NEVER print raw secrets/tokens in chat or logs.
-- GitHub Actions Secrets are encrypted & unreadable from chat; execute Meta API calls via `.github/workflows/schedule_videos.yml`.
+- GitHub Actions Secrets are encrypted & unreadable from chat; run Meta API operations through `.github/workflows/schedule_videos.yml`.
 - Error codes: `190` → reconnect token (or switch to Business System User at `business.facebook.com/settings/system-users`); `368` → STOP immediately (policy block).
 - Do NOT publish unsolicited test posts.
