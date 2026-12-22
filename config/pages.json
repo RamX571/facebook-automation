@@ -3,8 +3,8 @@
   "timezone": "Asia/Kolkata",
   "default_type": "reel",
   "schedule_mode": "queue",
-  "schedule_days_ahead": 7,
-  "max_uploads_per_page_per_run": 4,
+  "schedule_days_ahead": 28,
+  "max_uploads_per_page_per_run": 20,
   "business_id": "1694802562239012",
   "pages": [
     {
