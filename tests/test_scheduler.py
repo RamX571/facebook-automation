@@ -172,6 +172,48 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(m3["description"], "Fable caption here! #AesopsFables #StoryTimeUSA")
         self.assertEqual(m3["pinned_comment"], "Whose side are you on?")
 
+        md_artifacts_doc = (
+            "## 1\\. Viral USA Title\n\n"
+            "**The Giving Tree Wasn't a Cute Bedtime Story**\n\n"
+            "## 2\\. Ready-to-Copy Caption\n\n"
+            "As a kid, you read *The Giving Tree* and whispered: *\"Come sit down.\"*\n\n"
+            "\\#TheGivingTree \\#StoryFlip\n\n"
+            "## 3\\. Pinned First Comment\n\n"
+            "Was it **unconditional love** or a **toxic bond**?\n"
+        )
+        m4 = scheduler.parse_markdown_metadata(md_artifacts_doc)
+        self.assertEqual(m4["title"], "The Giving Tree Wasn't a Cute Bedtime Story")
+        self.assertEqual(
+            m4["description"],
+            'As a kid, you read The Giving Tree and whispered: "Come sit down."\n\n#TheGivingTree #StoryFlip',
+        )
+        self.assertEqual(m4["pinned_comment"], "Was it unconditional love or a toxic bond?")
+
+        backtick_title_doc = (
+            "## Viral Title\n\n`Can You Lock This 18-Wheeler at 100%?`\n\n"
+            "## Copy-Box Caption\n\n```\nTap to pause *now*! #PauseChallenge\n```\n"
+        )
+        m5 = scheduler.parse_markdown_metadata(backtick_title_doc)
+        self.assertEqual(m5["title"], "Can You Lock This 18-Wheeler at 100%?")
+        self.assertEqual(m5["description"], "Tap to pause now! #PauseChallenge")
+
+        numbered_plain_doc = (
+            "PauseLock USA — Video 19 Upload Package (v3.0)\n\n"
+            "1. Viral Title (Plain Text — Ready to Copy) Can You Lock This F-22 Raptor at 100%? (99% Miss\\!)\n\n"
+            "2. Copy-Box Caption (Plain Text with 6 Targeted USA Hashtags) STOP SCROLLING\\! Lock it now\\!\n\n"
+            "\\#PauseChallenge \\#F22Raptor\n\n"
+            "3. Pinned First Comment (Plain Text) Drop your screenshot here\\!\n\n"
+            "4. USA SEO Keywords pause challenge, f22 raptor\n"
+        )
+        m6 = scheduler.parse_markdown_metadata(numbered_plain_doc)
+        self.assertEqual(m6["title"], "Can You Lock This F-22 Raptor at 100%? (99% Miss!)")
+        self.assertEqual(m6["description"], "STOP SCROLLING! Lock it now!\n\n#PauseChallenge #F22Raptor")
+        self.assertEqual(m6["pinned_comment"], "Drop your screenshot here!")
+
+    def test_strip_inline_markdown_preserves_math(self):
+        self.assertEqual(scheduler.strip_inline_markdown("Calculate 2 * 3 * 4"), "Calculate 2 * 3 * 4")
+        self.assertEqual(scheduler.strip_inline_markdown("**Bold** and *italic* and `code`"), "Bold and italic and code")
+
     def test_select_video_and_thumbnail(self):
         folder_files = [
             {"id": "v_old", "name": "final_v3_2piece.mp4", "mimeType": "video/mp4"},
