@@ -42,7 +42,7 @@ Because **"Opt in to all current and future Pages"** (and Businesses) was select
 ## 3. GitHub Actions Secrets Inventory (Names Only)
 
 - **Meta (Already Set):** `META_APP_ID`, `META_APP_SECRET`, `META_BUSINESS_ID`, `FB_PAGE_1_{NAME,ID,TOKEN}` .. `FB_PAGE_5_{NAME,ID,TOKEN}` (18 encrypted secrets total).
-- **Google Drive (To Set):** `GDRIVE_SERVICE_ACCOUNT_JSON`, `GDRIVE_EXPORT_FOLDER_ID`, optional `GDRIVE_DONE_FOLDER_ID`.
+- **Google Drive (Already Set & Verified):** `GDRIVE_SERVICE_ACCOUNT_JSON` (per-Page folder IDs live in `config/pages.json`; `GDRIVE_EXPORT_FOLDER_ID` and `GDRIVE_DONE_FOLDER_ID` are only needed for flat shared-folder mode).
 
 ---
 

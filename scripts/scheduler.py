@@ -493,11 +493,21 @@ def unescape_google_markdown(text: str) -> str:
     return re.sub(r"\\([!#()*+\-./:<=>?@[\\\]^_`{|}~])", r"\1", cleaned)
 
 
+def strip_inline_markdown(text: str) -> str:
+    """Remove Markdown emphasis/code markers that Facebook renders literally."""
+    cleaned = re.sub(r"\*\*(\S(?:.*?\S)?)\*\*", r"\1", text)
+    cleaned = re.sub(r"__(\S(?:.*?\S)?)__", r"\1", cleaned)
+    cleaned = re.sub(r"(?<![A-Za-z0-9*])\*(\S(?:[^*\n]*?\S)?)\*(?![A-Za-z0-9*])", r"\1", cleaned)
+    cleaned = re.sub(r"`([^`\n]+)`", r"\1", cleaned)
+    return cleaned
+
+
 def _clean_metadata_block(raw: str) -> str:
     """Extract clean copy-ready text from a markdown section body."""
     fence_match = re.search(r"```[a-zA-Z0-9_-]*\n(.*?)```", raw, flags=re.DOTALL)
     body = fence_match.group(1) if fence_match else raw
     body = unescape_google_markdown(body)
+    body = strip_inline_markdown(body)
 
     lines: list[str] = []
     for line in body.split("\n"):
@@ -511,6 +521,36 @@ def _clean_metadata_block(raw: str) -> str:
     text = "\n".join(lines).strip()
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text
+
+
+_NUMBERED_SECTION_RE = re.compile(
+    r"^\s*\d+\.\s+((?:Viral\s+Title|Title|Copy-Box\s+Caption|Ready-to-Copy\s+Caption|Caption|"
+    r"Pinned\s+First\s+Comment|Pinned\s+Comment|USA\s+SEO\s+Keywords|SEO\s+Keywords|"
+    r"Peak\s+USA\s+Posting\s+Times|Recommended\s+USA\s+Posting|Production\b|Technical\s+Specs|"
+    r"3-Tier\s+USA\s+Hashtag|Hashtag)\b[^(:\n]*(?:\([^)\n]*\))?)\s*:?\s*(.*)$",
+    flags=re.IGNORECASE,
+)
+
+
+def _split_numbered_sections(normalized: str) -> list[tuple[str, str]]:
+    """Fallback section splitter for Google Docs exported as numbered plain-text items."""
+    sections: list[tuple[str, str]] = []
+    current_heading = ""
+    current_lines: list[str] = []
+
+    for line in normalized.split("\n"):
+        match = _NUMBERED_SECTION_RE.match(line)
+        if match:
+            if current_heading or current_lines:
+                sections.append((current_heading, "\n".join(current_lines)))
+            current_heading = unescape_google_markdown(match.group(1)).strip()
+            remainder = match.group(2).strip()
+            current_lines = [remainder] if remainder else []
+        else:
+            current_lines.append(line)
+    if current_heading or current_lines:
+        sections.append((current_heading, "\n".join(current_lines)))
+    return sections
 
 
 def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str, str]:
@@ -537,6 +577,9 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             current_lines.append(line)
     sections.append((current_heading, "\n".join(current_lines)))
 
+    if not any(heading for heading, _ in sections):
+        sections = _split_numbered_sections(normalized)
+
     title = ""
     description = ""
     pinned_comment = ""
@@ -560,7 +603,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                 # Keep only the first non-empty line for titles
                 first_lines = [ln.strip() for ln in candidate.split("\n") if ln.strip()]
                 candidate = first_lines[0] if first_lines else ""
-            title = candidate.strip()
+            title = strip_inline_markdown(candidate).strip()
         elif not description and "caption" in h_low and "page bio" not in h_low:
             description = _clean_metadata_block(body)
         elif not pinned_comment and "pinned" in h_low and "comment" in h_low:

@@ -11,7 +11,7 @@ Read `AGENTS.md`, `config/pages.json`, `config/meta_fb_automation_config.md`, an
   - `FB_PAGE_3_{NAME,ID,TOKEN}` → `PauseLock USA` (`1434761316397045`)
   - `FB_PAGE_4_{NAME,ID,TOKEN}` → `Elena` (`1498068426721790`)
   - `FB_PAGE_5_{NAME,ID,TOKEN}` → `"Que Doc "` (`1496423673554416`, trailing space in Meta)
-- **Still needed (1-time Google Drive setup):** `GDRIVE_SERVICE_ACCOUNT_JSON`, `GDRIVE_EXPORT_FOLDER_ID` (and optional `GDRIVE_DONE_FOLDER_ID`, or per-Page folder IDs if Drive uses separate folders).
+- **Google Drive setup (LIVE & VERIFIED 2026-12-22):** `GDRIVE_SERVICE_ACCOUNT_JSON` is stored in GitHub Actions Secrets (`fb-bot@fb-auto-518502.iam.gserviceaccount.com`, Viewer access on `Facebook ` folder). Per-Page queue mode (`config/pages.json`) needs no `GDRIVE_EXPORT_FOLDER_ID`; `page1` (`BlinkShift`, from `video_17`), `page2` (`FlipSide Frames`), and `page3` (`PauseLock USA`) are active (2 Reels/day each), while `page4` (`Elena`, no Drive folder) and `page5` (`Que Doc`, manual approval + 4K rule) remain paused. Run `50961754333` scheduled the first 12 Reels (`thumb=uploaded` on all 12).
 - **Token longevity:** `expires_at: 0` (never expires), `data_access_expires_at: 2027-03-22 07:11 IST`. User opted in to **all current & future Pages** during OAuth; for a 6th Page later, run one `GET /v27.0/me/accounts` call, add `FB_PAGE_6_{NAME,ID,TOKEN}` secrets + slot in `config/pages.json` + env in `.github/workflows/schedule_videos.yml`.
 
 ## When the User Types `start` (or `स्टार्ट`)
