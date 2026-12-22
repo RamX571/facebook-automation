@@ -29,6 +29,16 @@ Execute in order with minimal tool calls:
    - Only after user confirms (or Drive explicitly authorizes live scheduling), run `dry_run=false`.
 6. **Leave it running free:** Scheduled GitHub Actions cron runs autonomously with **0 Antigravity AI quota** and commits `state/scheduled_log.json` to prevent duplicates.
 
+## Strict Routing & Reach-First Rules (User Priority #1)
+- **Exact Page Routing:** Always upload/schedule each video + metadata **strictly to the matching Facebook Page** named in its Drive subfolder (`1st`/`2nd`/`3rd`/etc.) or metadata (`page`/`pages`). Never cross-post or guess a Page.
+- **Reach & Viral Optimization (Before Scheduling):** Optimize every Reel/Video for **organic Facebook Reach first**:
+  - **Specs & Quality:** `.mp4`, `9:16`, `1080×1920`, `24–60 fps`, no third-party watermarks, original/IP-safe content (copyrighted/reused clips kill reach & monetization).
+  - **Hook & Retention:** Strong visual + curiosity hook in the first 1–2s; keep pacing tight.
+  - **Caption & CTA:** Scroll-stopping first line (survives "...more" cut), short engaging caption + 1 simple question/CTA for comments & shares, and 3–5 niche hashtags (no spam stuffing).
+  - **Cover / Thumbnail:** High-contrast, clean cover (`≤10 MB`); verify Reel thumbnail upload on 1 test Reel before bulk.
+  - **Spacing & Timing:** Never burst uploads back-to-back; space posts hours apart following Drive schedule & target-audience peak windows.
+- **Growth Review:** Track which hooks, video lengths, topics, and time slots get the best reach/engagement (note: `pages_read_engagement` is granted; if deep Reach/Views/Insights metrics are needed via API later, prompt the user to add `read_insights` in Meta App Dashboard → Use cases → Manage Pages).
+
 ## Hard Safety Rules
 - NEVER commit `.env`, Service Account JSON, App Secret, or tokens to Git.
 - NEVER print raw secrets/tokens in chat or logs.
