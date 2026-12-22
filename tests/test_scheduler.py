@@ -110,6 +110,14 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(len(pages), 3)
         self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3"])
 
+    def test_active_pages_config_loads_five_pages(self):
+        cfg, pages = scheduler.load_config(scheduler.DEFAULT_CONFIG_PATH)
+        self.assertEqual(cfg["graph_api_version"], "v27.0")
+        self.assertEqual(len(pages), 5)
+        self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3", "page4", "page5"])
+        self.assertEqual(pages[0].name, "BlinkShift")
+        self.assertEqual(pages[4].name, "Que Doc")
+
 
 if __name__ == "__main__":
     unittest.main()

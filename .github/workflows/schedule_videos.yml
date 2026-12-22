@@ -36,6 +36,7 @@ jobs:
       GDRIVE_DONE_FOLDER_ID: ${{ secrets.GDRIVE_DONE_FOLDER_ID }}
       META_APP_ID: ${{ secrets.META_APP_ID }}
       META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      META_BUSINESS_ID: ${{ secrets.META_BUSINESS_ID }}
       FB_PAGE_1_ID: ${{ secrets.FB_PAGE_1_ID }}
       FB_PAGE_1_TOKEN: ${{ secrets.FB_PAGE_1_TOKEN }}
       FB_PAGE_1_NAME: ${{ secrets.FB_PAGE_1_NAME }}
@@ -45,6 +46,12 @@ jobs:
       FB_PAGE_3_ID: ${{ secrets.FB_PAGE_3_ID }}
       FB_PAGE_3_TOKEN: ${{ secrets.FB_PAGE_3_TOKEN }}
       FB_PAGE_3_NAME: ${{ secrets.FB_PAGE_3_NAME }}
+      FB_PAGE_4_ID: ${{ secrets.FB_PAGE_4_ID }}
+      FB_PAGE_4_TOKEN: ${{ secrets.FB_PAGE_4_TOKEN }}
+      FB_PAGE_4_NAME: ${{ secrets.FB_PAGE_4_NAME }}
+      FB_PAGE_5_ID: ${{ secrets.FB_PAGE_5_ID }}
+      FB_PAGE_5_TOKEN: ${{ secrets.FB_PAGE_5_TOKEN }}
+      FB_PAGE_5_NAME: ${{ secrets.FB_PAGE_5_NAME }}
 
     steps:
       - name: Checkout repository

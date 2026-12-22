@@ -1,6 +1,8 @@
 # Facebook Automation (`RamX571/facebook-automation`)
 
-**100% Free** automated pipeline: **Google Drive Export Folder → GitHub Actions (free cron) → Meta Graph API `v27.0` → 3 Facebook Pages**.
+**100% Free** automated pipeline: **Google Drive Export Folder → GitHub Actions (free cron) → Meta Graph API `v27.0` → 5 Facebook Pages** (`BlinkShift`, `FlipSide Frames`, `PauseLock USA`, `Elena`, `Que Doc`).
+
+> **Cloud Chat Quick Start (Low Quota):** Connect this repo in Antigravity Cloud Chat with Google Drive enabled and just type **`start`** — the agent reads [`AGENTS.md`](AGENTS.md) and sets up the rest using your Google Drive instructions. All 18 Meta secrets (`META_APP_*`, `FB_PAGE_1..5_*`) are already stored as encrypted GitHub Actions Secrets.
 
 यह सिस्टम आपके **Antigravity AI quota** को बचाता है क्योंकि सारा शेड्यूलिंग काम हर 6 घंटे (या आपकी पसंद के समय) पर **GitHub Actions** अपने आप चलाता है।
 
