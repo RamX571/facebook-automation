@@ -81,6 +81,7 @@ class PageConfig:
     export_folder_id: str = ""
     schedule_times: list[str] = field(default_factory=list)
     move_to_done: bool = False
+    start_from_video: int = 1
 
 
 @dataclass
@@ -236,6 +237,7 @@ def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[P
                 export_folder_id=str(item.get("export_folder_id") or "").strip(),
                 schedule_times=schedule_times,
                 move_to_done=bool(item.get("move_to_done", False)),
+                start_from_video=max(1, int(item.get("start_from_video", 1))),
             )
         )
     return data, pages
@@ -1357,6 +1359,10 @@ def run_per_page_queue(
                     break
 
                 sub_name = (subfolder.get("name") or "").strip()
+                num_match = re.match(r"^video[_-]?(\d+)$", sub_name, flags=re.IGNORECASE)
+                if num_match and int(num_match.group(1)) < page.start_from_video:
+                    continue
+
                 sub_files = drive.list_folder(subfolder["id"])
                 video_meta, thumb_meta, doc_meta = select_video_and_thumbnail(sub_files)
                 if video_meta is None:
