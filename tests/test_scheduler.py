@@ -113,10 +113,104 @@ class SchedulerHelpersTest(unittest.TestCase):
     def test_active_pages_config_loads_five_pages(self):
         cfg, pages = scheduler.load_config(scheduler.DEFAULT_CONFIG_PATH)
         self.assertEqual(cfg["graph_api_version"], "v27.0")
+        self.assertEqual(cfg["schedule_mode"], "queue")
         self.assertEqual(len(pages), 5)
         self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3", "page4", "page5"])
         self.assertEqual(pages[0].name, "BlinkShift")
         self.assertEqual(pages[4].name, "Que Doc")
+        self.assertEqual([p.slot for p in pages if p.enabled], ["page1", "page2", "page3"])
+        self.assertTrue(all(p.export_folder_id and len(p.schedule_times) == 2 for p in pages[:3]))
+        self.assertFalse(pages[3].enabled)
+        self.assertFalse(pages[4].enabled)
+
+    def test_natural_sort_key(self):
+        names = ["video_10", "video_2", "video_1", "video_20", "video_3"]
+        self.assertEqual(
+            sorted(names, key=scheduler.natural_sort_key),
+            ["video_1", "video_2", "video_3", "video_10", "video_20"],
+        )
+
+    def test_parse_markdown_metadata_variants(self):
+        p1_doc = (
+            "## 2\\. Viral Title (Copy-Paste)\n\n"
+            "```\nINSANE MODE: Track It!\n```\n\n"
+            "## 3\\. Ready-to-Copy Caption\n\n"
+            "```\nOnly 3% win!\n\n#eyetest #focus\n```\n\n"
+            "## 4\\. Pinned First Comment\n\n"
+            "```\nDid you get Cup #6?\n```\n"
+            "*(Why this works: boosts replies.)*\n"
+        )
+        m1 = scheduler.parse_markdown_metadata(p1_doc)
+        self.assertEqual(m1["title"], "INSANE MODE: Track It!")
+        self.assertEqual(m1["description"], "Only 3% win!\n\n#eyetest #focus")
+        self.assertEqual(m1["pinned_comment"], "Did you get Cup #6?")
+
+        p2_v1_doc = (
+            "### Title Asset\n\nThe Monopoly Banker Wasn't Cheating\n\n"
+            "### Ready-to-Copy Social Caption\n\n```\nStory text here.\n```\n\n"
+            "### 3-Tier USA Hashtag Matrix\n\n"
+            "- Tier 1: `#nostalgia` `#childhood`\n- Tier 2: `#storytime` `#history`\n"
+            "### Pinned First Comment (Engagement Seed)\n\n```\nWho flipped the board?\n```\n"
+        )
+        m2 = scheduler.parse_markdown_metadata(p2_v1_doc)
+        self.assertEqual(m2["title"], "The Monopoly Banker Wasn't Cheating")
+        self.assertIn("#nostalgia #childhood #storytime #history", m2["description"])
+        self.assertEqual(m2["pinned_comment"], "Who flipped the board?")
+
+        p2_v22_doc = (
+            "## Plain-Text Titles (Ready to Copy)\n\n"
+            "Primary Title: The Grasshopper Wasn't Lazy Alternative Title 1: Dark Truth\n\n"
+            "## Ready-to-Copy Caption (Plain Text \\+ 6 Inline USA Hashtags)\n\n"
+            "Fable caption here\\! \\#AesopsFables \\#StoryTimeUSA\n\n"
+            "## Pinned First Comment (Plain Text)\n\nWhose side are you on?\n"
+        )
+        m3 = scheduler.parse_markdown_metadata(p2_v22_doc)
+        self.assertEqual(m3["title"], "The Grasshopper Wasn't Lazy")
+        self.assertEqual(m3["description"], "Fable caption here! #AesopsFables #StoryTimeUSA")
+        self.assertEqual(m3["pinned_comment"], "Whose side are you on?")
+
+    def test_select_video_and_thumbnail(self):
+        folder_files = [
+            {"id": "v_old", "name": "final_v3_2piece.mp4", "mimeType": "video/mp4"},
+            {"id": "t1", "name": "thumbnail.png", "mimeType": "image/png"},
+            {"id": "t2", "name": "thumbnail_v2.png", "mimeType": "image/png"},
+            {"id": "m1", "name": "metadata.md", "mimeType": scheduler.GOOGLE_DOC_MIME},
+        ]
+        video, thumb, meta = scheduler.select_video_and_thumbnail(folder_files)
+        self.assertEqual(video["id"], "v_old")
+        self.assertEqual(thumb["id"], "t2")
+        self.assertEqual(meta["id"], "m1")
+
+        p2_files = [
+            {"id": "v1", "name": "final.mp4", "mimeType": "video/mp4"},
+            {"id": "c1", "name": "cover.png", "mimeType": "image/png"},
+        ]
+        video2, thumb2, meta2 = scheduler.select_video_and_thumbnail(p2_files)
+        self.assertEqual(video2["id"], "v1")
+        self.assertEqual(thumb2["id"], "c1")
+        self.assertIsNone(meta2)
+
+    def test_generate_next_slots_skips_past_and_booked(self):
+        # 2026-12-22 07:30 IST = 2026-12-22 02:00 UTC
+        now_ts = scheduler.parse_scheduled_time("2026-12-22T07:30:00+05:30")
+        booked = [scheduler.parse_scheduled_time("2026-12-22T18:30:00+05:30")]
+        slots = scheduler.generate_next_slots(
+            ["05:00", "18:30"],
+            booked,
+            tz_name="Asia/Kolkata",
+            now_ts=now_ts,
+            days_ahead=3,
+            max_slots=3,
+        )
+        local_slots = [scheduler.format_ist(ts, "Asia/Kolkata") for ts in slots]
+        self.assertEqual(
+            local_slots,
+            [
+                "2026-12-23T05:00:00+05:30",
+                "2026-12-23T18:30:00+05:30",
+                "2026-12-24T05:00:00+05:30",
+            ],
+        )
 
 
 if __name__ == "__main__":

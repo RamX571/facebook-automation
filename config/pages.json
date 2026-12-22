@@ -1,7 +1,10 @@
 {
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
-  "default_type": "auto",
+  "default_type": "reel",
+  "schedule_mode": "queue",
+  "schedule_days_ahead": 7,
+  "max_uploads_per_page_per_run": 4,
   "business_id": "1694802562239012",
   "pages": [
     {
@@ -11,7 +14,12 @@
       "page_id_env": "FB_PAGE_1_ID",
       "token_env": "FB_PAGE_1_TOKEN",
       "name_env": "FB_PAGE_1_NAME",
-      "default_type": "auto"
+      "enabled": true,
+      "export_folder_id": "1BqhNyDdErTG6-vo0_dw0C4ynKVsiF0Sh",
+      "default_type": "reel",
+      "schedule_times": ["05:00", "18:30"],
+      "schedule_times_note": "05:00 IST = 6:30 PM EST, 18:30 IST = 8:00 AM EST",
+      "move_to_done": false
     },
     {
       "slot": "page2",
@@ -20,7 +28,12 @@
       "page_id_env": "FB_PAGE_2_ID",
       "token_env": "FB_PAGE_2_TOKEN",
       "name_env": "FB_PAGE_2_NAME",
-      "default_type": "auto"
+      "enabled": true,
+      "export_folder_id": "1q4qTqpI4i0dSxt6Dan2lAcI3JIDfps2u",
+      "default_type": "reel",
+      "schedule_times": ["06:00", "22:00"],
+      "schedule_times_note": "06:00 IST = 7:30 PM EST, 22:00 IST = 11:30 AM EST",
+      "move_to_done": false
     },
     {
       "slot": "page3",
@@ -29,7 +42,12 @@
       "page_id_env": "FB_PAGE_3_ID",
       "token_env": "FB_PAGE_3_TOKEN",
       "name_env": "FB_PAGE_3_NAME",
-      "default_type": "auto"
+      "enabled": true,
+      "export_folder_id": "1QNpjDPLzXw7BF9aOdUAvq92CAo6no4Uq",
+      "default_type": "reel",
+      "schedule_times": ["05:30", "18:00"],
+      "schedule_times_note": "05:30 IST = 7:00 PM EST, 18:00 IST = 7:30 AM EST",
+      "move_to_done": false
     },
     {
       "slot": "page4",
@@ -38,7 +56,10 @@
       "page_id_env": "FB_PAGE_4_ID",
       "token_env": "FB_PAGE_4_TOKEN",
       "name_env": "FB_PAGE_4_NAME",
-      "default_type": "auto"
+      "enabled": false,
+      "export_folder_id": "",
+      "default_type": "auto",
+      "move_to_done": false
     },
     {
       "slot": "page5",
@@ -48,7 +69,10 @@
       "page_id_env": "FB_PAGE_5_ID",
       "token_env": "FB_PAGE_5_TOKEN",
       "name_env": "FB_PAGE_5_NAME",
-      "default_type": "auto"
+      "enabled": false,
+      "export_folder_id": "1KxG-iNILFK46AzvZEXttFmsrHV4TGopH",
+      "default_type": "reel",
+      "move_to_done": false
     }
   ]
 }
