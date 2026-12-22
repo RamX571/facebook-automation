@@ -25,8 +25,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -43,6 +43,7 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 CSV_META_NAMES = {"schedule.csv", "metadata.csv"}
 SHEET_META_NAMES = {"schedule", "metadata"}
 GOOGLE_SHEET_MIME = "application/vnd.google-apps.spreadsheet"
+GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 GOOGLE_FOLDER_MIME = "application/vnd.google-apps.folder"
 
 MIN_SCHEDULE_LEAD_SECONDS = 10 * 60       # Meta minimum: 10 minutes
@@ -52,6 +53,9 @@ MAX_VIDEO_LEAD_SECONDS = 180 * 24 * 3600  # Meta Page Videos max: ~6 months (saf
 MAX_THUMBNAIL_BYTES = 10 * 1024 * 1024    # Meta max thumbnail size: 10 MB
 MULTIPART_UPLOAD_LIMIT = 20 * 1024 * 1024 # Use resumable chunks above 20 MB
 CHUNK_SIZE_BYTES = 4 * 1024 * 1024        # 4 MB chunks for resumable video upload
+SLOT_CONFLICT_SECONDS = 10 * 60           # Treat scheduled slots within 10 min as occupied
+DEFAULT_SCHEDULE_DAYS_AHEAD = 7
+DEFAULT_MAX_UPLOADS_PER_PAGE = 4
 
 
 class MetaAPIError(RuntimeError):
@@ -73,6 +77,11 @@ class PageConfig:
     token: str = ""
     name: str = ""
     default_type: str = "auto"
+    enabled: bool = True
+    export_folder_id: str = ""
+    schedule_times: list[str] = field(default_factory=list)
+    move_to_done: bool = False
+    start_from_video: int = 1
 
 
 @dataclass
@@ -90,6 +99,8 @@ class VideoJob:
     thumbnail_file_id: str | None
     per_page_overrides: dict[str, dict[str, Any]]
     metadata_source: str
+    pinned_comment: str = ""
+    subfolder_name: str = ""
 
 
 def redact_secrets(text: str, secrets_to_hide: list[str] | None = None) -> str:
@@ -211,6 +222,8 @@ def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[P
         page_id_env = item["page_id_env"]
         token_env = item["token_env"]
         name_env = item.get("name_env", "")
+        raw_times = item.get("schedule_times") or []
+        schedule_times = [str(t).strip() for t in raw_times if str(t).strip()]
         pages.append(
             PageConfig(
                 slot=item["slot"],
@@ -220,6 +233,11 @@ def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[P
                 token=os.environ.get(token_env, "").strip(),
                 name=(os.environ.get(name_env, "").strip() if name_env else "") or item.get("name", ""),
                 default_type=item.get("default_type", data.get("default_type", "auto")).lower(),
+                enabled=bool(item.get("enabled", True)),
+                export_folder_id=str(item.get("export_folder_id") or "").strip(),
+                schedule_times=schedule_times,
+                move_to_done=bool(item.get("move_to_done", False)),
+                start_from_video=max(1, int(item.get("start_from_video", 1))),
             )
         )
     return data, pages
@@ -426,6 +444,248 @@ def build_jobs_from_drive_listing(
     return jobs, warnings
 
 
+def normalize_match_text(text: str) -> str:
+    """Normalize titles/captions for duplicate detection against existing Facebook posts."""
+    if not text:
+        return ""
+    cleaned = re.sub(r"#[A-Za-z0-9_]+", " ", text.lower())
+    cleaned = re.sub(r"[^a-z0-9\s]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def is_duplicate_of_existing(
+    title: str,
+    description: str,
+    existing_items: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Return the matching Facebook media item if title/caption already exists on the Page."""
+    norm_title = normalize_match_text(title)
+    norm_desc = normalize_match_text(description)
+    desc_prefix = norm_desc[:80].strip()
+
+    for item in existing_items:
+        ex_title = normalize_match_text(item.get("title") or "")
+        ex_desc = normalize_match_text(item.get("description") or "")
+
+        if len(norm_title) >= 15:
+            if ex_title and norm_title == ex_title:
+                return item
+            if ex_desc and norm_title in ex_desc:
+                return item
+        if len(ex_title) >= 25 and norm_desc and ex_title in norm_desc:
+            return item
+        if len(desc_prefix) >= 35 and ex_desc:
+            ex_prefix = ex_desc[:80].strip()
+            if desc_prefix == ex_prefix or desc_prefix in ex_desc:
+                return item
+    return None
+
+
+def natural_sort_key(name: str) -> list[Any]:
+    """Sort names like video_1, video_2, video_10 in numeric order."""
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
+
+
+def unescape_google_markdown(text: str) -> str:
+    """Normalize Google Docs Markdown/plain exports by removing escapes and sentinel chars."""
+    cleaned = text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = cleaned.replace("\uec03", "").replace("\uec02", "")
+    return re.sub(r"\\([!#()*+\-./:<=>?@[\\\]^_`{|}~])", r"\1", cleaned)
+
+
+def _clean_metadata_block(raw: str) -> str:
+    """Extract clean copy-ready text from a markdown section body."""
+    fence_match = re.search(r"```[a-zA-Z0-9_-]*\n(.*?)```", raw, flags=re.DOTALL)
+    body = fence_match.group(1) if fence_match else raw
+    body = unescape_google_markdown(body)
+
+    lines: list[str] = []
+    for line in body.split("\n"):
+        stripped = line.strip()
+        if stripped in {"---", "***", "___"}:
+            continue
+        if stripped.startswith("*(") and stripped.endswith(")*"):
+            continue
+        lines.append(line.rstrip())
+
+    text = "\n".join(lines).strip()
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text
+
+
+def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str, str]:
+    """Parse per-video metadata.md (Google Doc or raw Markdown) into title/description/pinned_comment."""
+    normalized = md_text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n")
+    normalized = normalized.replace("\uec03", "").replace("\uec02", "")
+
+    sections: list[tuple[str, str]] = []
+    current_heading = ""
+    current_lines: list[str] = []
+    in_fence = False
+
+    for line in normalized.split("\n"):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            current_lines.append(line)
+            continue
+        heading_match = None if in_fence else re.match(r"^(#{1,4})\s+(.+?)\s*$", line)
+        if heading_match:
+            sections.append((current_heading, "\n".join(current_lines)))
+            current_heading = unescape_google_markdown(heading_match.group(2)).strip()
+            current_lines = []
+        else:
+            current_lines.append(line)
+    sections.append((current_heading, "\n".join(current_lines)))
+
+    title = ""
+    description = ""
+    pinned_comment = ""
+    hashtag_pool: list[str] = []
+    scheduled_time = ""
+
+    for heading, body in sections:
+        h_low = heading.lower()
+        if not heading:
+            continue
+        if not title and "title" in h_low and "subtitle" not in h_low:
+            candidate = _clean_metadata_block(body)
+            primary_match = re.search(
+                r"Primary Title:\s*(.+?)(?=\s+Alternative Title\s*\d*:|\n|$)",
+                candidate,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if primary_match:
+                candidate = primary_match.group(1).strip()
+            else:
+                # Keep only the first non-empty line for titles
+                first_lines = [ln.strip() for ln in candidate.split("\n") if ln.strip()]
+                candidate = first_lines[0] if first_lines else ""
+            title = candidate.strip()
+        elif not description and "caption" in h_low and "page bio" not in h_low:
+            description = _clean_metadata_block(body)
+        elif not pinned_comment and "pinned" in h_low and "comment" in h_low:
+            pinned_comment = _clean_metadata_block(body)
+        elif "hashtag" in h_low and "caption" not in h_low:
+            for tag in re.findall(r"#[A-Za-z0-9_]+", unescape_google_markdown(body)):
+                if tag.lower() not in {existing.lower() for existing in hashtag_pool}:
+                    hashtag_pool.append(tag)
+        elif not scheduled_time and "scheduled_time" in h_low:
+            scheduled_time = _clean_metadata_block(body)
+
+    if description and "#" not in description and hashtag_pool:
+        description = f"{description}\n\n{' '.join(hashtag_pool[:6])}"
+
+    if not title and fallback_title:
+        title = fallback_title.strip()
+
+    return {
+        "title": title,
+        "description": description,
+        "pinned_comment": pinned_comment,
+        "scheduled_time": scheduled_time,
+    }
+
+
+def _video_priority(file_meta: dict[str, Any]) -> tuple[int, int, str]:
+    name = (file_meta.get("name") or "").lower()
+    stem = Path(name).stem
+    if stem == "final":
+        return (3, 0, name)
+    ver_match = re.search(r"final[_-]?v(\d+)", stem)
+    if ver_match:
+        return (2, int(ver_match.group(1)), name)
+    if stem.startswith("final"):
+        return (1, 0, name)
+    return (0, 0, name)
+
+
+def _thumb_priority(file_meta: dict[str, Any]) -> tuple[int, int, str]:
+    name = (file_meta.get("name") or "").lower()
+    stem = Path(name).stem
+    ver_thumb = re.search(r"thumbnail[_-]?v(\d+)", stem)
+    if ver_thumb:
+        return (4, int(ver_thumb.group(1)), name)
+    if stem == "thumbnail":
+        return (3, 0, name)
+    ver_cover = re.search(r"cover[_-]?v(\d+)", stem)
+    if ver_cover:
+        return (2, int(ver_cover.group(1)), name)
+    if stem == "cover":
+        return (1, 0, name)
+    return (0, 0, name)
+
+
+def select_video_and_thumbnail(
+    folder_files: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any] | None]:
+    """Select the primary video, optional thumbnail/cover, and metadata file from a video_N folder."""
+    videos = [f for f in folder_files if is_video_file(f)]
+    images = [f for f in folder_files if is_image_file(f)]
+    meta_candidates = [
+        f
+        for f in folder_files
+        if (f.get("name") or "").lower() in {"metadata.md", "metadata"}
+        or (
+            (f.get("mimeType") or "") == GOOGLE_DOC_MIME
+            and "metadata" in (f.get("name") or "").lower()
+        )
+    ]
+
+    video = max(videos, key=_video_priority) if videos else None
+    thumb = max(images, key=_thumb_priority) if images else None
+    meta_file = sorted(meta_candidates, key=lambda x: (x.get("name") or "").lower())[0] if meta_candidates else None
+    return video, thumb, meta_file
+
+
+def generate_next_slots(
+    schedule_times: list[str],
+    existing_timestamps: list[int],
+    tz_name: str = DEFAULT_TIMEZONE,
+    now_ts: int | None = None,
+    days_ahead: int = DEFAULT_SCHEDULE_DAYS_AHEAD,
+    max_slots: int = DEFAULT_MAX_UPLOADS_PER_PAGE,
+    max_lead_seconds: int = MAX_REEL_LEAD_SECONDS,
+) -> list[int]:
+    """Generate upcoming free Unix timestamps for daily HH:MM slots in tz_name."""
+    if not schedule_times or max_slots <= 0:
+        return []
+
+    parsed_hhmm: list[tuple[int, int]] = []
+    for raw in schedule_times:
+        match = re.match(r"^(\d{1,2}):(\d{2})$", raw.strip())
+        if not match:
+            raise ValueError(f"Invalid schedule time '{raw}'. Use HH:MM (24-hour format).")
+        hour, minute = int(match.group(1)), int(match.group(2))
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError(f"Out-of-range schedule time '{raw}'.")
+        parsed_hhmm.append((hour, minute))
+    parsed_hhmm.sort()
+
+    current = int(time.time()) if now_ts is None else int(now_ts)
+    min_ts = current + RECOMMENDED_LEAD_SECONDS
+    max_ts = current + min(days_ahead * 86400, max_lead_seconds)
+    tz = ZoneInfo(tz_name)
+    start_date = datetime.fromtimestamp(current, tz=tz).date()
+
+    slots: list[int] = []
+    for day_offset in range(days_ahead + 2):
+        day = start_date + timedelta(days=day_offset)
+        for hour, minute in parsed_hhmm:
+            candidate_dt = datetime(day.year, day.month, day.day, hour, minute, tzinfo=tz)
+            candidate_ts = int(candidate_dt.astimezone(timezone.utc).timestamp())
+            if candidate_ts < min_ts:
+                continue
+            if candidate_ts > max_ts:
+                return slots
+            if any(abs(candidate_ts - used) < SLOT_CONFLICT_SECONDS for used in existing_timestamps):
+                continue
+            slots.append(candidate_ts)
+            if len(slots) >= max_slots:
+                return slots
+
+    return slots
+
+
 def detect_video_type(video_path: Path, requested_type: str, default_type: str = "auto") -> str:
     """Resolve 'reel' vs 'video'. Explicit value wins; 'auto' inspects with ffprobe if present."""
     choice = (requested_type or default_type or "auto").strip().lower()
@@ -507,6 +767,29 @@ class DriveClient:
                 break
         return results
 
+    def list_subfolders(self, folder_id: str) -> list[dict[str, Any]]:
+        results: list[dict[str, Any]] = []
+        page_token: str | None = None
+        query = f"'{folder_id}' in parents and trashed = false and mimeType = '{GOOGLE_FOLDER_MIME}'"
+        while True:
+            resp = (
+                self.service.files()
+                .list(
+                    q=query,
+                    fields="nextPageToken, files(id, name, mimeType, parents)",
+                    pageSize=100,
+                    pageToken=page_token,
+                    supportsAllDrives=True,
+                    includeItemsFromAllDrives=True,
+                )
+                .execute()
+            )
+            results.extend(resp.get("files", []))
+            page_token = resp.get("nextPageToken")
+            if not page_token:
+                break
+        return results
+
     def download_bytes(self, file_id: str) -> bytes:
         from googleapiclient.http import MediaIoBaseDownload
 
@@ -520,6 +803,10 @@ class DriveClient:
 
     def export_sheet_csv(self, file_id: str) -> str:
         data = self.service.files().export_media(fileId=file_id, mimeType="text/csv").execute()
+        return data.decode("utf-8-sig")
+
+    def export_doc_markdown(self, file_id: str) -> str:
+        data = self.service.files().export_media(fileId=file_id, mimeType="text/markdown").execute()
         return data.decode("utf-8-sig")
 
     def download_to_file(self, file_id: str, dest: Path) -> None:
@@ -645,6 +932,96 @@ class MetaGraphClient:
             result["scopes"] = dbg_body.get("scopes", [])
 
         return result
+
+    def _get_paginated(
+        self,
+        url: str,
+        params: dict[str, Any],
+        secrets: list[str],
+        max_pages: int = 5,
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        next_url: str | None = url
+        next_params: dict[str, Any] | None = params
+        for _ in range(max_pages):
+            if not next_url:
+                break
+            resp = self.requests.get(next_url, params=next_params, timeout=30)
+            body = self._raise_if_error(resp, secrets)
+            items.extend(body.get("data") or [])
+            next_url = (body.get("paging") or {}).get("next")
+            next_params = None
+        return items
+
+    def list_existing_media(self, page: PageConfig, max_pages: int = 5) -> list[dict[str, Any]]:
+        """Read-only fetch of existing Reels, videos, and scheduled posts for a Page."""
+        secrets = [page.token, self.app_secret]
+        by_id: dict[str, dict[str, Any]] = {}
+
+        endpoints = [
+            (
+                "reel",
+                f"{self.graph_base}/{page.page_id}/video_reels",
+                {
+                    "fields": "id,title,description,created_time,status,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+            (
+                "video",
+                f"{self.graph_base}/{page.page_id}/videos",
+                {
+                    "fields": "id,title,description,created_time,published,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+            (
+                "scheduled_post",
+                f"{self.graph_base}/{page.page_id}/scheduled_posts",
+                {
+                    "fields": "id,message,created_time,scheduled_publish_time",
+                    "limit": 100,
+                    "access_token": page.token,
+                },
+            ),
+        ]
+
+        for source, url, params in endpoints:
+            try:
+                rows = self._get_paginated(url, params, secrets, max_pages=max_pages)
+            except MetaAPIError as exc:
+                print(f"  [warn] {page.slot}: could not list /{source} ({exc.code}): {exc}")
+                continue
+
+            for row in rows:
+                item_id = str(row.get("id") or "")
+                if not item_id:
+                    continue
+                existing = by_id.get(item_id, {})
+                title = (row.get("title") or existing.get("title") or "").strip()
+                desc = (row.get("description") or row.get("message") or existing.get("description") or "").strip()
+                sched_ts = row.get("scheduled_publish_time") or existing.get("scheduled_publish_time")
+                if isinstance(sched_ts, str) and sched_ts.isdigit():
+                    sched_ts = int(sched_ts)
+                published = row.get("published")
+                if published is None:
+                    published = existing.get("published")
+                if source == "scheduled_post":
+                    published = False
+                by_id[item_id] = {
+                    "id": item_id,
+                    "source": existing.get("source") or source,
+                    "title": title,
+                    "description": desc,
+                    "created_time": row.get("created_time") or existing.get("created_time") or "",
+                    "published": published,
+                    "scheduled_publish_time": sched_ts,
+                    "status": row.get("status") or existing.get("status"),
+                }
+
+        return sorted(by_id.values(), key=lambda x: x.get("created_time") or "", reverse=True)
 
     def upload_thumbnail(self, video_id: str, token: str, thumbnail_path: Path) -> str:
         if thumbnail_path.stat().st_size > MAX_THUMBNAIL_BYTES:
@@ -860,6 +1237,23 @@ class MetaGraphClient:
         return video_id, thumb_status
 
 
+def _summarize_media_item(item: dict[str, Any]) -> str:
+    raw_text = item.get("title") or item.get("description") or ""
+    snippet = re.sub(r"\s+", " ", raw_text).strip()[:120]
+    pub = item.get("published")
+    sched_ts = item.get("scheduled_publish_time")
+    if sched_ts:
+        state_label = f"scheduled={sched_ts}"
+    elif pub is False:
+        state_label = "unpublished"
+    else:
+        state_label = "published"
+    return (
+        f"    - [{item.get('source')}] id={item.get('id')} {state_label} "
+        f"created={item.get('created_time', '')} text={snippet!r}"
+    )
+
+
 def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
     active = [p for p in pages if p.page_id and p.token]
     if not active:
@@ -873,13 +1267,257 @@ def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
             expiry_note = ""
             if "never_expires" in info:
                 expiry_note = f", never_expires={info['never_expires']}, scopes={info.get('scopes', [])}"
+            mode_tag = "" if page.enabled else " [paused]"
             print(
-                f"[PASS] {info['slot']}: {info['page_name']} (ID={info['page_id']}, "
+                f"[PASS] {info['slot']}: {info['page_name']}{mode_tag} (ID={info['page_id']}, "
                 f"token={info['token_masked']}{expiry_note})"
             )
+            media = meta.list_existing_media(page)
+            sched_count = sum(1 for m in media if m.get("scheduled_publish_time") or m.get("published") is False)
+            pub_count = len(media) - sched_count
+            print(f"  [EXISTING] {page.slot}: total={len(media)} (published={pub_count}, scheduled_or_unpub={sched_count})")
+            for item in media[:60]:
+                print(_summarize_media_item(item))
+            if len(media) > 60:
+                print(f"    ... ({len(media) - 60} more item(s) omitted)")
         except MetaAPIError as exc:
             print(f"[FAIL] {page.slot}: {exc}")
             failures += 1
+    return 1 if failures else 0
+
+
+def run_per_page_queue(
+    cfg: dict[str, Any],
+    pages: list[PageConfig],
+    drive: DriveClient,
+    meta: MetaGraphClient | None,
+    state: dict[str, Any],
+    state_path: Path,
+    tz_name: str,
+    dry_run: bool,
+) -> int:
+    already_done = scheduled_keys(state)
+    days_ahead = int(cfg.get("schedule_days_ahead", DEFAULT_SCHEDULE_DAYS_AHEAD))
+    max_per_page = int(cfg.get("max_uploads_per_page_per_run", DEFAULT_MAX_UPLOADS_PER_PAGE))
+    enabled_pages = [p for p in pages if p.enabled and p.export_folder_id]
+
+    failures = 0
+    scheduled_count = 0
+    preview_count = 0
+    skipped_existing_count = 0
+
+    with tempfile.TemporaryDirectory(prefix="fb_sched_") as tmp_dir_str:
+        tmp_dir = Path(tmp_dir_str)
+        for page in enabled_pages:
+            print(f"\n=== {page.slot}: {page.name} (folder={page.export_folder_id}) ===")
+            existing_fb_media: list[dict[str, Any]] = []
+            if meta is not None and page.page_id and page.token:
+                existing_fb_media = meta.list_existing_media(page)
+                print(f"  Found {len(existing_fb_media)} existing Reel(s)/video(s)/scheduled post(s) on Facebook.")
+
+            existing_ts = [
+                int(entry["scheduled_publish_time"])
+                for entry in state.get("scheduled", [])
+                if entry.get("page_slot") == page.slot and entry.get("scheduled_publish_time")
+            ]
+            for item in existing_fb_media:
+                sched_ts = item.get("scheduled_publish_time")
+                if isinstance(sched_ts, int):
+                    existing_ts.append(sched_ts)
+
+            max_lead = MAX_REEL_LEAD_SECONDS if page.default_type == "reel" else MAX_VIDEO_LEAD_SECONDS
+            try:
+                slots = generate_next_slots(
+                    page.schedule_times,
+                    existing_ts,
+                    tz_name=tz_name,
+                    days_ahead=days_ahead,
+                    max_slots=max_per_page,
+                    max_lead_seconds=max_lead,
+                )
+            except ValueError as exc:
+                print(f"  [error] {page.slot}: {exc}")
+                failures += 1
+                continue
+
+            if not slots:
+                print(f"  [info] No free slots in the next {days_ahead} day(s); buffer is full.")
+                continue
+
+            subfolders = sorted(
+                drive.list_subfolders(page.export_folder_id),
+                key=lambda f: natural_sort_key(f.get("name") or ""),
+            )
+            print(
+                f"  Found {len(subfolders)} subfolder(s); "
+                f"{len(slots)} free slot(s) queued (cap={max_per_page}/run, window={days_ahead}d)."
+            )
+
+            slot_idx = 0
+            for subfolder in subfolders:
+                if slot_idx >= len(slots):
+                    break
+
+                sub_name = (subfolder.get("name") or "").strip()
+                num_match = re.match(r"^video[_-]?(\d+)$", sub_name, flags=re.IGNORECASE)
+                if num_match and int(num_match.group(1)) < page.start_from_video:
+                    continue
+
+                sub_files = drive.list_folder(subfolder["id"])
+                video_meta, thumb_meta, doc_meta = select_video_and_thumbnail(sub_files)
+                if video_meta is None:
+                    print(f"  [skip] '{sub_name}': no video file found.")
+                    continue
+
+                video_id_key = f"{video_meta['id']}:{page.slot}"
+                if video_id_key in already_done:
+                    continue
+
+                if doc_meta is None:
+                    print(f"  [error] '{sub_name}': missing metadata.md; stopping queue for {page.slot} to preserve order.")
+                    failures += 1
+                    break
+
+                try:
+                    if (doc_meta.get("mimeType") or "") == GOOGLE_DOC_MIME:
+                        raw_md = drive.export_doc_markdown(doc_meta["id"])
+                    else:
+                        raw_md = drive.download_bytes(doc_meta["id"]).decode("utf-8-sig")
+                except Exception as exc:
+                    print(f"  [error] '{sub_name}': could not read metadata '{doc_meta.get('name')}': {exc}")
+                    failures += 1
+                    break
+
+                parsed = parse_markdown_metadata(raw_md)
+                title = parsed["title"]
+                description = parsed["description"]
+                pinned_comment = parsed["pinned_comment"]
+                if not title and not description:
+                    print(f"  [error] '{sub_name}': parsed empty title and caption from metadata; stopping {page.slot}.")
+                    failures += 1
+                    break
+
+                if existing_fb_media:
+                    dup_match = is_duplicate_of_existing(title, description, existing_fb_media)
+                    if dup_match is not None:
+                        skipped_existing_count += 1
+                        print(
+                            f"  [skip-existing] {sub_name}/{video_meta['name']}: already on Facebook "
+                            f"(id={dup_match.get('id')}, source={dup_match.get('source')}, "
+                            f"created={dup_match.get('created_time', '')})"
+                        )
+                        if not dry_run:
+                            state["scheduled"].append(
+                                {
+                                    "drive_file_id": video_meta["id"],
+                                    "file_name": video_meta["name"],
+                                    "subfolder_name": sub_name,
+                                    "page_slot": page.slot,
+                                    "page_id": page.page_id,
+                                    "fb_video_id": str(dup_match.get("id") or ""),
+                                    "title": title,
+                                    "source": "detected_on_facebook",
+                                    "scheduled_publish_time": dup_match.get("scheduled_publish_time"),
+                                    "detected_at_utc": datetime.now(timezone.utc).isoformat(),
+                                }
+                            )
+                            already_done.add(video_id_key)
+                            save_state(state_path, state)
+                        continue
+
+                scheduled_ts = slots[slot_idx]
+                effective_type = page.default_type if page.default_type in {"reel", "video"} else "reel"
+                win_status, win_msg = validate_schedule_window(scheduled_ts, effective_type)
+                if win_status != "ok":
+                    print(f"  [error] '{sub_name}': {win_msg}")
+                    failures += 1
+                    break
+
+                thumb_name = thumb_meta.get("name") if thumb_meta else None
+                if dry_run:
+                    preview_count += 1
+                    print(
+                        f"  [dry-run OK] {sub_name}/{video_meta['name']}: type={effective_type}, "
+                        f"time={format_ist(scheduled_ts, tz_name)}, title={title!r}, "
+                        f"caption_chars={len(description)}, thumb={thumb_name or 'none'}, "
+                        f"pinned_comment={'yes' if pinned_comment else 'no'}"
+                    )
+                    slot_idx += 1
+                    continue
+
+                if not page.page_id or not page.token:
+                    print(f"  [error] {page.slot}: missing {page.page_id_env} or {page.token_env}.")
+                    failures += 1
+                    break
+
+                local_video = tmp_dir / f"{page.slot}_{sub_name}_{Path(video_meta['name']).name}"
+                local_thumb: Path | None = None
+                try:
+                    drive.download_to_file(video_meta["id"], local_video)
+                    if thumb_meta:
+                        local_thumb = tmp_dir / f"{page.slot}_{sub_name}_{Path(thumb_meta['name']).name}"
+                        drive.download_to_file(thumb_meta["id"], local_thumb)
+                except Exception as exc:
+                    print(f"  [error] '{sub_name}': Drive download failed: {exc}")
+                    failures += 1
+                    break
+
+                if page.default_type == "auto":
+                    effective_type = detect_video_type(local_video, "auto", page.default_type)
+
+                try:
+                    if effective_type == "reel":
+                        fb_video_id, thumb_status = meta.schedule_reel(
+                            page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
+                        )
+                    else:
+                        fb_video_id, thumb_status = meta.schedule_video(
+                            page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
+                        )
+                except MetaAPIError as exc:
+                    print(f"  [error] '{sub_name}': {exc}")
+                    failures += 1
+                    break
+                finally:
+                    for path in (local_video, local_thumb):
+                        if path and path.exists():
+                            path.unlink(missing_ok=True)
+
+                record = {
+                    "drive_file_id": video_meta["id"],
+                    "file_name": video_meta["name"],
+                    "subfolder_name": sub_name,
+                    "page_slot": page.slot,
+                    "page_id": page.page_id,
+                    "video_type": effective_type,
+                    "fb_video_id": fb_video_id,
+                    "title": title,
+                    "pinned_comment": pinned_comment,
+                    "scheduled_publish_time": scheduled_ts,
+                    "scheduled_time_local": format_ist(scheduled_ts, tz_name),
+                    "scheduled_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "thumbnail_status": thumb_status,
+                }
+                state["scheduled"].append(record)
+                already_done.add(video_id_key)
+                save_state(state_path, state)
+                scheduled_count += 1
+                slot_idx += 1
+                print(
+                    f"  [OK] {sub_name}/{video_meta['name']}: scheduled {effective_type} "
+                    f"fb_video_id={fb_video_id} for {record['scheduled_time_local']} (thumb={thumb_status})"
+                )
+
+    if dry_run:
+        print(
+            f"\nSummary: previewed={preview_count}, scheduled=0, "
+            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=True"
+        )
+    else:
+        print(
+            f"\nSummary: scheduled={scheduled_count}, "
+            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=False"
+        )
     return 1 if failures else 0
 
 
@@ -913,7 +1551,11 @@ def main(argv: list[str] | None = None) -> int:
         meta = MetaGraphClient(version=graph_version, app_id=app_id, app_secret=app_secret)
         return run_check_tokens(meta, pages)
 
-    missing_drive = [name for name, val in [("GDRIVE_SERVICE_ACCOUNT_JSON", sa_json), ("GDRIVE_EXPORT_FOLDER_ID", export_folder_id)] if not val]
+    per_page_mode = any(p.enabled and p.export_folder_id for p in pages)
+    required_drive = [("GDRIVE_SERVICE_ACCOUNT_JSON", sa_json)]
+    if not per_page_mode:
+        required_drive.append(("GDRIVE_EXPORT_FOLDER_ID", export_folder_id))
+    missing_drive = [name for name, val in required_drive if not val]
     if missing_drive:
         msg = f"Missing required Google Drive secret(s): {', '.join(missing_drive)}"
         if args.allow_unconfigured:
@@ -931,11 +1573,23 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     meta = MetaGraphClient(version=graph_version, app_id=app_id, app_secret=app_secret) if not args.dry_run else None
-    pages_by_slot = {p.slot: p for p in pages}
     state = load_state(args.state)
-    already_done = scheduled_keys(state)
-
     drive = DriveClient(sa_json)
+
+    if per_page_mode:
+        return run_per_page_queue(
+            cfg=cfg,
+            pages=pages,
+            drive=drive,
+            meta=meta,
+            state=state,
+            state_path=args.state,
+            tz_name=tz_name,
+            dry_run=args.dry_run,
+        )
+
+    pages_by_slot = {p.slot: p for p in pages}
+    already_done = scheduled_keys(state)
     files = drive.list_folder(export_folder_id)
     files_by_id = {f["id"]: f for f in files}
     print(f"Found {len(files)} file(s) in Drive Export folder.")

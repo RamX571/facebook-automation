@@ -2,9 +2,9 @@ name: Schedule Facebook Videos
 
 on:
   schedule:
-    # Runs every 6 hours UTC (05:30, 11:30, 17:30, 23:30 IST).
-    # Adjust anytime, e.g. "30 2 * * *" for once daily at 08:00 IST.
-    - cron: "0 */6 * * *"
+    # Runs twice daily UTC: 02:30 UTC (08:00 IST) and 14:30 UTC (20:00 IST).
+    # Maintains a rolling 7-day buffer of 2 Reels/day per active Page while keeping Actions usage low.
+    - cron: "30 2,14 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
