@@ -172,6 +172,41 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(m3["description"], "Fable caption here! #AesopsFables #StoryTimeUSA")
         self.assertEqual(m3["pinned_comment"], "Whose side are you on?")
 
+        p3_v19_plain = (
+            "PauseLock USA — Video 19 Upload Package (v3.0)\n\n"
+            "Topic: F-22 Raptor Stealth Fighter Jet Wing-Lock\n\n"
+            "1. Viral Title (Plain Text — Ready to Copy) "
+            "Can You Lock This F-22 Raptor Stealth Jet at 100%? (99% Miss\\!)\n\n"
+            "2. Copy-Box Caption (Plain Text with 6 Targeted USA Hashtags) "
+            "STOP SCROLLING\\! Only 1% lock this jet\\!\n\n"
+            "\\#PauseChallenge \\#F22Raptor \\#USAReels\n\n"
+            "3. Pinned First Comment (Plain Text) "
+            "How many tries did it take\\?\n\n"
+            "4. USA SEO Keywords pause challenge, f22 raptor\n"
+        )
+        m4 = scheduler.parse_markdown_metadata(p3_v19_plain)
+        self.assertEqual(m4["title"], "Can You Lock This F-22 Raptor Stealth Jet at 100%? (99% Miss!)")
+        self.assertEqual(
+            m4["description"],
+            "STOP SCROLLING! Only 1% lock this jet!\n\n#PauseChallenge #F22Raptor #USAReels",
+        )
+        self.assertEqual(m4["pinned_comment"], "How many tries did it take?")
+
+        p3_bold_multiline = (
+            "**1. Viral Title (Plain Text)**\n"
+            "Lock This Mustang at 100%!\n\n"
+            "**2. Copy-Box Caption (Plain Text):**\n"
+            "Classic muscle car test!\n"
+            "#PauseChallenge #Mustang\n\n"
+            "**3. Pinned First Comment (Plain Text)**\n"
+            "First try or second?\n\n"
+            "4. Peak USA Posting Times\n- 7:30 AM EST\n"
+        )
+        m5 = scheduler.parse_markdown_metadata(p3_bold_multiline)
+        self.assertEqual(m5["title"], "Lock This Mustang at 100%!")
+        self.assertEqual(m5["description"], "Classic muscle car test!\n#PauseChallenge #Mustang")
+        self.assertEqual(m5["pinned_comment"], "First try or second?")
+
     def test_select_video_and_thumbnail(self):
         folder_files = [
             {"id": "v_old", "name": "final_v3_2piece.mp4", "mimeType": "video/mp4"},

@@ -82,7 +82,7 @@ jobs:
           python scripts/scheduler.py "${ARGS[@]}"
 
       - name: Commit updated scheduled_log.json
-        if: success()
+        if: ${{ !cancelled() && (steps.run_scheduler.outcome == 'success' || steps.run_scheduler.outcome == 'failure') }}
         run: |
           if ! git diff --quiet -- state/scheduled_log.json; then
             git config user.name "github-actions[bot]"

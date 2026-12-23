@@ -537,6 +537,42 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             current_lines.append(line)
     sections.append((current_heading, "\n".join(current_lines)))
 
+    # Fallback for Google Docs exported without Markdown '#' headings, e.g.:
+    # "1. Viral Title (Plain Text — Ready to Copy) Can You Lock..."
+    if not any(h for h, _ in sections):
+        num_pattern = re.compile(
+            r"^\s*(?:\*\*)?\d+[.)]\s+"
+            r"("
+            r"(?:Viral\s+|Primary\s+|Plain-Text\s+|Ready-to-Copy\s+)?Titles?"
+            r"|(?:Copy-Box\s+|Ready-to-Copy(?:\s+Social)?\s+)?Caption"
+            r"|Pinned\s+(?:First\s+)?Comment"
+            r"|(?:[0-9]+-Tier\s+)?(?:USA\s+)?Hashtags?(?:\s+Matrix)?"
+            r"|(?:USA\s+)?SEO\s+Keywords?"
+            r"|Peak\s+(?:USA\s+)?Posting\s+Times?"
+            r"|Production(?:\s*&\s*[\w.]+\s+Technical)?\s+Specs?"
+            r"|scheduled_time"
+            r")"
+            r"(?:\s*\([^)]*\))?"
+            r"\s*(?::\s*\*\*|\*\*\s*:?|:)?\s*(.*)$",
+            flags=re.IGNORECASE,
+        )
+        numbered_sections: list[tuple[str, str]] = []
+        num_heading = ""
+        num_lines: list[str] = []
+        for line in normalized.split("\n"):
+            plain_line = unescape_google_markdown(line).strip()
+            m_num = num_pattern.match(plain_line)
+            if m_num:
+                numbered_sections.append((num_heading, "\n".join(num_lines)))
+                num_heading = m_num.group(1).strip()
+                rest = m_num.group(2).strip()
+                num_lines = [rest] if rest else []
+            else:
+                num_lines.append(line)
+        numbered_sections.append((num_heading, "\n".join(num_lines)))
+        if any(h for h, _ in numbered_sections):
+            sections = numbered_sections
+
     title = ""
     description = ""
     pinned_comment = ""
