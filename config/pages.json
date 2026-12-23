@@ -75,9 +75,9 @@
       "enabled": true,
       "export_folder_id": "1KxG-iNILFK46AzvZEXttFmsrHV4TGopH",
       "default_type": "reel",
-      "start_from_video": 4,
+      "start_from_video": 9,
       "schedule_times": ["18:30"],
-      "schedule_times_note": "18:30 IST = Que Doc peak FB Reel slot per VIDEO_INDEX.md",
+      "schedule_times_note": "18:30 IST = Que Doc peak FB Reel slot per VIDEO_INDEX.md (Video 04 is 130s > 90s Reel cap; Video 08 Drive MP4 is corrupt)",
       "move_to_done": false
     }
   ]
