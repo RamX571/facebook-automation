@@ -574,16 +574,73 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             sections = numbered_sections
 
     title = ""
+    yt_inline_title = ""
+    fb_title = ""
     description = ""
+    ig_description = ""
     fb_description = ""
     pinned_comment = ""
     hashtag_pool: list[str] = []
     scheduled_time = ""
 
+    def _clean_title_line(raw_title: str) -> str:
+        t = unescape_google_markdown(raw_title).strip()
+        t = re.sub(r"^\d+[.)]\s+", "", t).strip()
+        t = re.sub(
+            r"\s*\*?\(\d+\s*chars?\)\*?\s*(?:[—–-]\s*\*?\*?SELECTED\*?\*?)?$",
+            "",
+            t,
+            flags=re.IGNORECASE,
+        ).strip()
+        t = t.strip("`").strip()
+        if t.startswith("**") and t.endswith("**") and len(t) > 4:
+            t = t[2:-2].strip()
+        t = re.sub(r"\s*#shorts\b", "", t, flags=re.IGNORECASE).strip()
+        return t
+
     for heading, body in sections:
         h_low = heading.lower()
         if not heading:
             continue
+        if "facebook" in h_low and ("reel" in h_low or "caption" in h_low or "post" in h_low):
+            fb_title_match = re.search(
+                r"\*\*(?:Reel\s+)?Title[^*]*:\*\*\s*(?:```[a-zA-Z0-9_-]*\n(.*?)```|([^\n]+))",
+                body,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if fb_title_match and not fb_title:
+                fb_title = _clean_title_line(fb_title_match.group(1) or fb_title_match.group(2) or "")
+            fb_cap_match = re.search(
+                r"\*\*(?:Facebook\s+)?Caption[^*]*:\*\*\s*(```[a-zA-Z0-9_-]*\n.*?```|.+)",
+                body,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if fb_cap_match and not fb_description:
+                fb_description = _clean_metadata_block(fb_cap_match.group(1))
+            elif not fb_description:
+                cleaned_body = _clean_metadata_block(body)
+                if cleaned_body and not re.match(r"^\*\*(?:Page|Channel|Account|Platform)\b", cleaned_body, flags=re.IGNORECASE):
+                    fb_description = cleaned_body
+            continue
+        if "instagram" in h_low and ("reel" in h_low or "caption" in h_low):
+            ig_cap_match = re.search(
+                r"\*\*(?:Instagram\s+)?Caption[^*]*:\*\*\s*(```[a-zA-Z0-9_-]*\n.*?```|.+)",
+                body,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if ig_cap_match and not ig_description:
+                ig_description = _clean_metadata_block(ig_cap_match.group(1))
+            elif not ig_description:
+                ig_description = _clean_metadata_block(body)
+            continue
+        if "youtube" in h_low and not yt_inline_title:
+            yt_t_match = re.search(
+                r"\*\*Title[^*]*:\*\*\s*(?:```[a-zA-Z0-9_-]*\n(.*?)```|([^\n]+))",
+                body,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if yt_t_match:
+                yt_inline_title = _clean_title_line(yt_t_match.group(1) or yt_t_match.group(2) or "")
         if not title and "title" in h_low and "subtitle" not in h_low:
             candidate = _clean_metadata_block(body)
             primary_match = re.search(
@@ -597,16 +654,9 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                 # Keep only the first non-empty line for titles
                 first_lines = [ln.strip() for ln in candidate.split("\n") if ln.strip()]
                 candidate = first_lines[0] if first_lines else ""
-            candidate = re.sub(r"^\d+[.)]\s+", "", candidate).strip()
-            candidate = re.sub(r"\s*\*?\(\d+\s*chars?\)\*?\s*(?:[—–-]\s*\*?\*?SELECTED\*?\*?)?$", "", candidate, flags=re.IGNORECASE).strip()
-            candidate = candidate.strip("`").strip()
-            if candidate.startswith("**") and candidate.endswith("**") and len(candidate) > 4:
-                candidate = candidate[2:-2].strip()
-            title = candidate.strip()
+            title = _clean_title_line(candidate)
         elif "caption" in h_low and "page bio" not in h_low:
-            if not fb_description and "facebook" in h_low:
-                fb_description = _clean_metadata_block(body)
-            elif not description and "instagram" not in h_low:
+            if not description and "instagram" not in h_low:
                 description = _clean_metadata_block(body)
             elif not description:
                 description = _clean_metadata_block(body)
@@ -619,8 +669,18 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
         elif not scheduled_time and "scheduled_time" in h_low:
             scheduled_time = _clean_metadata_block(body)
 
+    if fb_title:
+        title = fb_title.strip()
+    elif not title and yt_inline_title:
+        title = yt_inline_title.strip()
+
+    if fb_description and re.match(r"^same\b.*\binstagram\b", fb_description, flags=re.IGNORECASE):
+        fb_description = ig_description or description
+
     if fb_description:
         description = fb_description
+    elif not description and ig_description:
+        description = ig_description
 
     if description and "#" not in description and hashtag_pool:
         description = f"{description}\n\n{' '.join(hashtag_pool[:6])}"
