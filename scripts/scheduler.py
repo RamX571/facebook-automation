@@ -575,6 +575,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
 
     title = ""
     description = ""
+    fb_description = ""
     pinned_comment = ""
     hashtag_pool: list[str] = []
     scheduled_time = ""
@@ -596,9 +597,19 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                 # Keep only the first non-empty line for titles
                 first_lines = [ln.strip() for ln in candidate.split("\n") if ln.strip()]
                 candidate = first_lines[0] if first_lines else ""
+            candidate = re.sub(r"^\d+[.)]\s+", "", candidate).strip()
+            candidate = re.sub(r"\s*\*?\(\d+\s*chars?\)\*?\s*(?:[—–-]\s*\*?\*?SELECTED\*?\*?)?$", "", candidate, flags=re.IGNORECASE).strip()
+            candidate = candidate.strip("`").strip()
+            if candidate.startswith("**") and candidate.endswith("**") and len(candidate) > 4:
+                candidate = candidate[2:-2].strip()
             title = candidate.strip()
-        elif not description and "caption" in h_low and "page bio" not in h_low:
-            description = _clean_metadata_block(body)
+        elif "caption" in h_low and "page bio" not in h_low:
+            if not fb_description and "facebook" in h_low:
+                fb_description = _clean_metadata_block(body)
+            elif not description and "instagram" not in h_low:
+                description = _clean_metadata_block(body)
+            elif not description:
+                description = _clean_metadata_block(body)
         elif not pinned_comment and "pinned" in h_low and "comment" in h_low:
             pinned_comment = _clean_metadata_block(body)
         elif "hashtag" in h_low and "caption" not in h_low:
@@ -607,6 +618,9 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                     hashtag_pool.append(tag)
         elif not scheduled_time and "scheduled_time" in h_low:
             scheduled_time = _clean_metadata_block(body)
+
+    if fb_description:
+        description = fb_description
 
     if description and "#" not in description and hashtag_pool:
         description = f"{description}\n\n{' '.join(hashtag_pool[:6])}"
@@ -1395,7 +1409,7 @@ def run_per_page_queue(
                     break
 
                 sub_name = (subfolder.get("name") or "").strip()
-                num_match = re.match(r"^video[_-]?(\d+)$", sub_name, flags=re.IGNORECASE)
+                num_match = re.match(r"^video[\s_-]*(\d+)(?:\b|[_-])", sub_name, flags=re.IGNORECASE)
                 if num_match and int(num_match.group(1)) < page.start_from_video:
                     continue
 

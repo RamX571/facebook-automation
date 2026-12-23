@@ -72,9 +72,12 @@
       "page_id_env": "FB_PAGE_5_ID",
       "token_env": "FB_PAGE_5_TOKEN",
       "name_env": "FB_PAGE_5_NAME",
-      "enabled": false,
+      "enabled": true,
       "export_folder_id": "1KxG-iNILFK46AzvZEXttFmsrHV4TGopH",
       "default_type": "reel",
+      "start_from_video": 4,
+      "schedule_times": ["18:30"],
+      "schedule_times_note": "18:30 IST = Que Doc peak FB Reel slot per VIDEO_INDEX.md",
       "move_to_done": false
     }
   ]
