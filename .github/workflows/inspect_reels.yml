@@ -1,0 +1,54 @@
+name: Inspect & Fix Reels
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "inspect or update_blinkshift"
+        required: false
+        type: string
+        default: "inspect"
+      updates_json:
+        description: "JSON map of video_id -> {title, description} for update_blinkshift"
+        required: false
+        type: string
+        default: "{}"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GRAPH_API_VERSION: "v27.0"
+      INSPECT_ACTION: ${{ inputs.action || 'inspect' }}
+      BLINKSHIFT_UPDATES_JSON: ${{ inputs.updates_json || '{}' }}
+      FB_PAGE_1_ID: ${{ secrets.FB_PAGE_1_ID }}
+      FB_PAGE_1_TOKEN: ${{ secrets.FB_PAGE_1_TOKEN }}
+      FB_PAGE_2_ID: ${{ secrets.FB_PAGE_2_ID }}
+      FB_PAGE_2_TOKEN: ${{ secrets.FB_PAGE_2_TOKEN }}
+      FB_PAGE_3_ID: ${{ secrets.FB_PAGE_3_ID }}
+      FB_PAGE_3_TOKEN: ${{ secrets.FB_PAGE_3_TOKEN }}
+      FB_PAGE_4_ID: ${{ secrets.FB_PAGE_4_ID }}
+      FB_PAGE_4_TOKEN: ${{ secrets.FB_PAGE_4_TOKEN }}
+      FB_PAGE_5_ID: ${{ secrets.FB_PAGE_5_ID }}
+      FB_PAGE_5_TOKEN: ${{ secrets.FB_PAGE_5_TOKEN }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Run inspector
+        run: python scripts/inspect_reels.py
