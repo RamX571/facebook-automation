@@ -1,0 +1,49 @@
+name: Analyze Facebook Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GRAPH_API_VERSION: "v27.0"
+      META_APP_ID: ${{ secrets.META_APP_ID }}
+      META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      META_BUSINESS_ID: ${{ secrets.META_BUSINESS_ID }}
+      FB_PAGE_1_ID: ${{ secrets.FB_PAGE_1_ID }}
+      FB_PAGE_1_TOKEN: ${{ secrets.FB_PAGE_1_TOKEN }}
+      FB_PAGE_1_NAME: ${{ secrets.FB_PAGE_1_NAME }}
+      FB_PAGE_2_ID: ${{ secrets.FB_PAGE_2_ID }}
+      FB_PAGE_2_TOKEN: ${{ secrets.FB_PAGE_2_TOKEN }}
+      FB_PAGE_2_NAME: ${{ secrets.FB_PAGE_2_NAME }}
+      FB_PAGE_3_ID: ${{ secrets.FB_PAGE_3_ID }}
+      FB_PAGE_3_TOKEN: ${{ secrets.FB_PAGE_3_TOKEN }}
+      FB_PAGE_3_NAME: ${{ secrets.FB_PAGE_3_NAME }}
+      FB_PAGE_4_ID: ${{ secrets.FB_PAGE_4_ID }}
+      FB_PAGE_4_TOKEN: ${{ secrets.FB_PAGE_4_TOKEN }}
+      FB_PAGE_4_NAME: ${{ secrets.FB_PAGE_4_NAME }}
+      FB_PAGE_5_ID: ${{ secrets.FB_PAGE_5_ID }}
+      FB_PAGE_5_TOKEN: ${{ secrets.FB_PAGE_5_TOKEN }}
+      FB_PAGE_5_NAME: ${{ secrets.FB_PAGE_5_NAME }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Run read-only page analysis
+        run: python scripts/analyze_pages.py
