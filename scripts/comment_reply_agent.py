@@ -32,6 +32,7 @@ from zoneinfo import ZoneInfo
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "config" / "pages.json"
 DEFAULT_STATE_PATH = REPO_ROOT / "state" / "replied_comments.json"
+SCHEDULED_LOG_PATH = REPO_ROOT / "state" / "scheduled_log.json"
 IST = ZoneInfo("Asia/Kolkata")
 
 DEFAULT_LOOKBACK_HOURS = 168  # Check comments from the last 7 days
@@ -543,6 +544,100 @@ def process_page(
     return replied, skipped, errors, False
 
 
+def post_first_comments_for_page(
+    session: Any,
+    base: str,
+    page: dict[str, Any],
+    state: dict[str, Any],
+    scheduled_entries: list[dict[str, Any]],
+    all_secrets: list[str],
+    dry_run: bool,
+    max_first_comments: int = 10,
+) -> tuple[int, int, bool]:
+    """Post each newly published video's pinned_comment as the Page's first engagement comment."""
+    slot = page["slot"]
+    page_id = os.environ.get(page["page_id_env"], "").strip() or page.get("page_id", "")
+    token = os.environ.get(page["token_env"], "").strip()
+    if not page_id or not token:
+        return 0, 0, False
+
+    first_map = state.setdefault("first_comments", {})
+    now_ts = time.time()
+    posted = 0
+    errors = 0
+
+    for entry in scheduled_entries:
+        if posted >= max_first_comments:
+            break
+        if entry.get("page_slot") != slot:
+            continue
+        vid_id = str(entry.get("fb_video_id") or "").strip()
+        comment_text = (entry.get("pinned_comment") or "").replace("**", "").strip()
+        sched_ts = float(entry.get("scheduled_publish_time") or 0)
+        if not vid_id or not comment_text or vid_id in first_map:
+            continue
+        # Only attempt once the scheduled publish time has passed (with a 2-min buffer)
+        if sched_ts and sched_ts > now_ts - 120:
+            continue
+
+        # Verify on Facebook that the video is actually published & Page hasn't commented yet
+        vid_info, code, err = api_request(
+            session,
+            "GET",
+            f"{base}/{vid_id}",
+            params={
+                "fields": "id,published,comments.limit(10){id,from{id}}",
+                "access_token": token,
+            },
+            secrets=all_secrets,
+        )
+        if err:
+            if code in {190, 368}:
+                return posted, errors + 1, True
+            continue
+        if not (vid_info or {}).get("published", False):
+            continue
+
+        existing_comments = ((vid_info or {}).get("comments") or {}).get("data") or []
+        if any(str((ec.get("from") or {}).get("id") or "") == page_id for ec in existing_comments):
+            first_map[vid_id] = {
+                "page_slot": slot,
+                "source": "existing_page_comment",
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+            }
+            continue
+
+        if dry_run:
+            print(f"  [DRY-RUN:FIRST-COMMENT] video={vid_id} -> \"{comment_text[:70]}\"")
+            posted += 1
+            continue
+
+        _, p_code, p_err = api_request(
+            session,
+            "POST",
+            f"{base}/{vid_id}/comments",
+            data={"message": comment_text, "access_token": token},
+            secrets=all_secrets,
+        )
+        if p_err:
+            print(f"  [ERR] first comment failed on video={vid_id}: {p_err}")
+            errors += 1
+            if p_code in {190, 368}:
+                return posted, errors, True
+            continue
+
+        print(f"  [FIRST-COMMENT] video={vid_id} -> \"{comment_text[:70]}\"")
+        first_map[vid_id] = {
+            "page_slot": slot,
+            "posted_at": datetime.now(timezone.utc).isoformat(),
+            "comment_preview": comment_text[:120],
+        }
+        posted += 1
+        time.sleep(1.5)
+
+    return posted, errors, False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automated English Facebook Comment Reply Agent")
     parser.add_argument("--dry-run", action="store_true", help="Preview replies without posting")
@@ -556,6 +651,13 @@ def main() -> int:
     version = os.environ.get("GRAPH_API_VERSION") or cfg.get("graph_api_version") or "v27.0"
     base = f"https://graph.facebook.com/{version}"
     pages = cfg.get("pages", [])
+
+    scheduled_entries: list[dict[str, Any]] = []
+    if SCHEDULED_LOG_PATH.exists():
+        try:
+            scheduled_entries = json.loads(SCHEDULED_LOG_PATH.read_text(encoding="utf-8")).get("scheduled", [])
+        except Exception:
+            scheduled_entries = []
 
     all_secrets = [os.environ.get(p["token_env"], "").strip() for p in pages]
     all_secrets.append(os.environ.get("META_APP_SECRET", "").strip())
@@ -571,9 +673,27 @@ def main() -> int:
 
     total_replied = 0
     total_skipped = 0
+    total_first_comments = 0
     total_errors = 0
 
     for page in pages:
+        fc_posted, fc_errors, fc_stop = post_first_comments_for_page(
+            session=session,
+            base=base,
+            page=page,
+            state=state,
+            scheduled_entries=scheduled_entries,
+            all_secrets=all_secrets,
+            dry_run=args.dry_run,
+        )
+        total_first_comments += fc_posted
+        total_errors += fc_errors
+        if not args.dry_run:
+            save_state(args.state, state)
+        if fc_stop:
+            print("[STOP] Halting due to critical Meta error during first-comment publishing.")
+            break
+
         replied, skipped, errors, stop_all = process_page(
             session=session,
             base=base,
@@ -595,7 +715,7 @@ def main() -> int:
             break
 
     print(
-        f"\nSummary: replied={total_replied}, skipped={total_skipped}, "
+        f"\nSummary: first_comments={total_first_comments}, replied={total_replied}, skipped={total_skipped}, "
         f"errors={total_errors}, dry_run={args.dry_run}"
     )
     return 1 if total_errors > 0 else 0

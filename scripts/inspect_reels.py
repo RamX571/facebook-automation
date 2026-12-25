@@ -45,6 +45,37 @@ def main() -> int:
 
     target_action = os.environ.get("INSPECT_ACTION", "inspect").strip().lower()
 
+    if target_action == "clean_markdown_titles":
+        state_path = REPO_ROOT / "state" / "scheduled_log.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        token_by_slot = {p["slot"]: os.environ.get(p["token_env"], "").strip() for p in pages}
+        fixed = 0
+        failed = 0
+        for entry in state.get("scheduled", []):
+            slot = entry.get("page_slot")
+            vid_id = entry.get("fb_video_id")
+            title = (entry.get("title") or "").strip()
+            token = token_by_slot.get(slot, "")
+            if not vid_id or not token or not title:
+                continue
+            # Check current live title first so we only update videos that still have ** or __
+            live, lerr = api_get(session, f"{base}/{vid_id}", {"fields": "id,title", "access_token": token}, secrets)
+            if lerr or not live:
+                continue
+            live_title = live.get("title") or ""
+            if "**" not in live_title and "__" not in live_title:
+                continue
+            resp = session.post(f"{base}/{vid_id}", data={"title": title, "access_token": token}, timeout=30)
+            body = resp.json() if resp.content else {}
+            if resp.status_code >= 400 or "error" in body:
+                print(f"[ERR] {slot} {vid_id}: {redact(json.dumps(body), secrets)}")
+                failed += 1
+            else:
+                print(f"[OK] {slot} {vid_id}: cleaned title -> {title[:70]}")
+                fixed += 1
+        print(f"Summary: fixed={fixed}, failed={failed}")
+        return 1 if failed > 0 else 0
+
     if target_action == "update_blinkshift":
         page = next(p for p in pages if p["slot"] == "page1")
         token = os.environ.get(page["token_env"], "").strip()

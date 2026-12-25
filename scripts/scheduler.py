@@ -592,10 +592,11 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             t,
             flags=re.IGNORECASE,
         ).strip()
-        t = t.strip("`").strip()
-        if t.startswith("**") and t.endswith("**") and len(t) > 4:
-            t = t[2:-2].strip()
-        t = re.sub(r"\s*#shorts\b", "", t, flags=re.IGNORECASE).strip()
+        t = t.replace("**", "").replace("__", "").strip("`").strip()
+        if t.startswith("*") and t.endswith("*") and len(t) > 2:
+            t = t[1:-1].strip()
+        t = re.sub(r"\s*#shorts(?:feed)?\b", "", t, flags=re.IGNORECASE).strip()
+        t = re.sub(r"\s{2,}", " ", t)
         return t
 
     for heading, body in sections:
@@ -687,6 +688,11 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
 
     if not title and fallback_title:
         title = fallback_title.strip()
+
+    title = title.replace("**", "").replace("__", "").strip()
+    description = re.sub(r"\s*#shorts(?:feed)?\b", "", description, flags=re.IGNORECASE)
+    description = description.replace("**", "").strip()
+    pinned_comment = pinned_comment.replace("**", "").strip()
 
     return {
         "title": title,
