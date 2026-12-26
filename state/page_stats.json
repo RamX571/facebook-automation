@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T09:57:57Z",
+  "generated_at": "2026-12-26T17:39:42Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
@@ -10,12 +10,12 @@
     "connected_pages": 5,
     "followers_count": 44,
     "likes_count": 44,
-    "videos_uploaded": 48,
-    "videos_scheduled": 80,
-    "next_post_at": "2026-12-26T12:30:00Z",
+    "videos_uploaded": 53,
+    "videos_scheduled": 75,
+    "next_post_at": "2026-12-26T23:30:00Z",
     "next_post_page": {
-      "slot": "page3",
-      "name": "PauseLock USA"
+      "slot": "page1",
+      "name": "BlinkShift"
     }
   },
   "pages": [
@@ -30,9 +30,9 @@
       "page_url": "https://www.facebook.com/1559876567189510",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 23,
-      "videos_scheduled": 22,
-      "next_post_at": "2026-12-26T13:00:00Z",
+      "videos_uploaded": 24,
+      "videos_scheduled": 21,
+      "next_post_at": "2026-12-26T23:30:00Z",
       "schedule_times": [
         "05:00",
         "18:30"
@@ -51,9 +51,9 @@
       "page_url": "https://www.facebook.com/1401617123045294",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 6,
-      "videos_scheduled": 24,
-      "next_post_at": "2026-12-26T16:30:00Z",
+      "videos_uploaded": 7,
+      "videos_scheduled": 23,
+      "next_post_at": "2026-12-27T00:30:00Z",
       "schedule_times": [
         "06:00",
         "22:00"
@@ -72,9 +72,9 @@
       "page_url": "https://www.facebook.com/1434761316397045",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 7,
-      "videos_scheduled": 25,
-      "next_post_at": "2026-12-26T12:30:00Z",
+      "videos_uploaded": 8,
+      "videos_scheduled": 24,
+      "next_post_at": "2026-12-27T00:00:00Z",
       "schedule_times": [
         "05:30",
         "18:00"
@@ -93,9 +93,9 @@
       "page_url": "https://www.facebook.com/1498068426721790",
       "followers_count": 28,
       "likes_count": 28,
-      "videos_uploaded": 3,
-      "videos_scheduled": 2,
-      "next_post_at": "2026-12-26T15:00:00Z",
+      "videos_uploaded": 4,
+      "videos_scheduled": 1,
+      "next_post_at": "2026-12-27T01:00:00Z",
       "schedule_times": [
         "06:30",
         "20:30"
@@ -114,9 +114,9 @@
       "page_url": "https://www.facebook.com/1496423673554416",
       "followers_count": 16,
       "likes_count": 16,
-      "videos_uploaded": 9,
-      "videos_scheduled": 7,
-      "next_post_at": "2026-12-26T13:00:00Z",
+      "videos_uploaded": 10,
+      "videos_scheduled": 6,
+      "next_post_at": "2026-12-27T13:00:00Z",
       "schedule_times": [
         "18:30"
       ],
