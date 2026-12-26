@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Live status dashboard for Facebook Automation Pages — followers, likes, uploaded videos, scheduled queue, and upcoming posts." />
+  <meta name="theme-color" content="#070d19" />
+  <title>Facebook Automation — Dashboard</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Soft ambient light wells behind the liquid glass layers -->
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-a"></div>
+    <div class="ambient-orb ambient-orb-b"></div>
+    <div class="ambient-orb ambient-orb-c"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Floating Liquid-Glass Top Navbar -->
+    <header class="topbar glass-surface" role="banner">
+      <a class="brand" href="./" aria-label="Facebook Automation Dashboard Home">
+        <img class="brand-logo" src="./logo.png" alt="Facebook Automation logo" width="38" height="38" />
+        <span class="brand-name">Facebook Automation</span>
+      </a>
+
+      <nav class="topbar-actions" aria-label="Header actions">
+        <a
+          id="repo-link"
+          class="btn btn-glass"
+          href="https://github.com/RamX571/facebook-automation"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open GitHub repository"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span class="btn-label-desktop">GitHub</span>
+        </a>
+
+        <div id="user-chip" class="user-chip hidden" aria-live="polite">
+          <img id="user-avatar" class="user-avatar hidden" alt="" width="24" height="24" />
+          <span id="user-login" class="user-login"></span>
+        </div>
+
+        <button id="auth-btn" class="btn btn-primary" type="button">
+          Sign in
+        </button>
+      </nav>
+    </header>
+
+    <main class="main" id="main-content">
+      <!-- Page Overview Header -->
+      <section class="overview-header" aria-labelledby="overview-heading">
+        <div>
+          <h1 id="overview-heading" class="page-title">Overview</h1>
+          <p id="last-updated" class="page-subtitle">Sign in to load live Page statistics from GitHub.</p>
+        </div>
+
+        <button id="refresh-btn" class="btn btn-glass hidden" type="button" aria-label="Refresh statistics">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>Refresh</span>
+        </button>
+      </section>
+
+      <!-- Totals Strip -->
+      <section class="totals-grid" aria-label="Portfolio totals">
+        <article class="kpi-card glass-surface">
+          <span class="kpi-label">Connected Pages</span>
+          <strong id="total-pages" class="kpi-value">—</strong>
+          <span id="total-pages-sub" class="kpi-meta">From config/pages.json</span>
+        </article>
+
+        <article class="kpi-card glass-surface">
+          <span class="kpi-label">Followers</span>
+          <strong id="total-followers" class="kpi-value">—</strong>
+          <span id="total-followers-sub" class="kpi-meta">Total across Pages</span>
+        </article>
+
+        <article class="kpi-card glass-surface">
+          <span class="kpi-label">Page Likes</span>
+          <strong id="total-likes" class="kpi-value">—</strong>
+          <span id="total-likes-sub" class="kpi-meta">Total fan count</span>
+        </article>
+
+        <article class="kpi-card glass-surface">
+          <span class="kpi-label">Scheduled Videos</span>
+          <strong id="total-scheduled" class="kpi-value">—</strong>
+          <span id="total-next-post" class="kpi-meta">Next post: —</span>
+        </article>
+      </section>
+
+      <!-- Dynamic Error / Notice Banner -->
+      <section id="status-banner" class="banner glass-surface hidden" role="alert" aria-live="assertive">
+        <div class="banner-body">
+          <strong id="banner-title" class="banner-title"></strong>
+          <p id="banner-message" class="banner-message"></p>
+        </div>
+        <div class="banner-actions">
+          <a
+            id="banner-link"
+            class="btn btn-glass btn-sm hidden"
+            href="https://github.com/RamX571/facebook-automation/actions"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Open Actions</a>
+          <button id="banner-retry-btn" class="btn btn-primary btn-sm hidden" type="button">Retry</button>
+        </div>
+      </section>
+
+      <!-- Signed-out Gate Card -->
+      <section id="signed-out-state" class="state-panel glass-surface" aria-labelledby="signin-panel-title">
+        <h2 id="signin-panel-title" class="state-title">Connect to view live Page metrics</h2>
+        <p class="state-text">
+          Statistics are collected every 6 hours by GitHub Actions into <code>state/page_stats.json</code>.
+          Sign in with a read-only GitHub token to read your latest numbers securely through the GitHub API.
+          Facebook tokens are never sent to this browser.
+        </p>
+        <div class="state-actions">
+          <button id="cta-signin-btn" class="btn btn-primary" type="button">Sign in with GitHub token</button>
+          <a
+            class="btn btn-glass"
+            href="https://github.com/RamX571/facebook-automation"
+            target="_blank"
+            rel="noopener noreferrer"
+          >View Repository</a>
+        </div>
+      </section>
+
+      <!-- Loading Skeleton State -->
+      <section id="loading-state" class="pages-section hidden" aria-busy="true" aria-label="Loading Facebook Pages">
+        <div class="section-header">
+          <h2 class="section-title">Pages</h2>
+        </div>
+        <div class="pages-grid">
+          <div class="page-card glass-surface skeleton-card"></div>
+          <div class="page-card glass-surface skeleton-card"></div>
+          <div class="page-card glass-surface skeleton-card"></div>
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <section id="empty-state" class="state-panel glass-surface hidden" aria-labelledby="empty-title">
+        <h2 id="empty-title" class="state-title">No statistics yet</h2>
+        <p id="empty-text" class="state-text">
+          <code>state/page_stats.json</code> has not been generated yet. Run the <strong>Collect Page Stats</strong>
+          workflow in GitHub Actions once to populate followers, likes, uploaded counts, and scheduled posts.
+        </p>
+        <div class="state-actions">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/RamX571/facebook-automation/actions"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Run Collect Page Stats</a>
+          <button id="empty-refresh-btn" class="btn btn-glass" type="button">Check Again</button>
+        </div>
+      </section>
+
+      <!-- Pages Grid -->
+      <section id="pages-section" class="pages-section hidden" aria-labelledby="pages-heading">
+        <div class="section-header">
+          <h2 id="pages-heading" class="section-title">Pages</h2>
+          <span id="pages-count-note" class="section-note"></span>
+        </div>
+        <div id="pages-grid" class="pages-grid"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Read-only dashboard · Powered by GitHub Actions &amp; Meta Graph API v27.0 · Missing values appear as “—”.</p>
+    </footer>
+  </div>
+
+  <!-- Accessible Sign-in Modal -->
+  <div id="signin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-surface">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">Sign in with GitHub</h2>
+        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="Close sign in dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="modal-text">
+        Enter a fine-grained GitHub Personal Access Token with <strong>Contents: Read-only</strong> access to
+        <code>RamX571/facebook-automation</code>.
+        <a
+          class="inline-link"
+          href="https://github.com/settings/personal-access-tokens/new"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Create token →</a>
+      </p>
+
+      <form id="signin-form" novalidate>
+        <label class="field-label" for="token-input">GitHub Personal Access Token</label>
+        <div class="input-group">
+          <input
+            id="token-input"
+            class="text-input"
+            type="password"
+            name="token"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="github_pat_..."
+            required
+          />
+          <button id="toggle-token-btn" class="icon-btn input-toggle" type="button" aria-label="Show token">
+            <svg id="eye-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="remember-checkbox" type="checkbox" />
+          <span>Remember token in this browser (otherwise cleared when tab closes)</span>
+        </label>
+
+        <p id="modal-error" class="field-error hidden" role="alert"></p>
+
+        <div class="modal-actions">
+          <button id="modal-cancel-btn" class="btn btn-glass" type="button">Cancel</button>
+          <button id="modal-submit-btn" class="btn btn-primary" type="submit">Sign in</button>
+        </div>
+      </form>
+
+      <p class="modal-footnote">
+        Sent directly to <code>api.github.com</code> only. No Facebook tokens are ever accessed or stored here.
+      </p>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
