@@ -125,7 +125,7 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(pages[3].start_from_video, 1)
         self.assertEqual(pages[4].start_from_video, 9)
         self.assertEqual(pages[3].default_type, "reel")
-        self.assertEqual(pages[3].export_folder_id, "1I8Bq_0KsFA_N9LTnTZ5z0t9TyU0bNHjE")
+        self.assertEqual(pages[3].export_folder_id, "1aFVkjpRuDdj-B6Emm7pXnoSIkgEZ1afA")
         self.assertEqual(pages[3].schedule_times, ["06:30", "20:30"])
         self.assertEqual(pages[4].schedule_times, ["18:30"])
         self.assertTrue(all(p.export_folder_id and len(p.schedule_times) == 2 for p in pages[:4]))
