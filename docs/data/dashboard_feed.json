@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T13:12:08Z",
+  "generated_at": "2026-12-27T22:14:09Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -76,26 +76,14 @@
   ],
   "queue_summary": {
     "total_logged": 108,
-    "upcoming_count": 69,
-    "published_logged_count": 39,
+    "upcoming_count": 68,
+    "published_logged_count": 40,
     "thumbnail_uploaded_count": 108,
     "by_type": {
       "reel": 108
     }
   },
   "queue": [
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "The Giant in Jack & the Beanstalk Wasn't the Monster — He Was Robbed",
-      "label": "video_11",
-      "video_type": "reel",
-      "fb_video_id": "1178183431364120",
-      "scheduled_publish_time": 1798389000,
-      "scheduled_time_local": "2026-12-27T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page1",
       "page_name": "BlinkShift",
@@ -913,6 +901,18 @@
       "is_future": true
     },
     {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "The Giant in Jack & the Beanstalk Wasn't the Monster — He Was Robbed",
+      "label": "video_11",
+      "video_type": "reel",
+      "fb_video_id": "1178183431364120",
+      "scheduled_publish_time": 1798389000,
+      "scheduled_time_local": "2026-12-27T22:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
       "slot": "page1",
       "page_name": "BlinkShift",
       "title": "TITANIUM GEAR: Only 1% Track the Plasma Core Across Both Gears! ⚙️🔥 (10-Cog Eye Test)",
@@ -1259,39 +1259,27 @@
       "scheduled_time_local": "2026-12-24T05:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Old Man Marley Wasn't the Scary Neighbor in Home Alone — He Was the Heart of the Movie",
-      "label": "video_3",
-      "video_type": "reel",
-      "fb_video_id": "1803836830725566",
-      "scheduled_publish_time": 1798043400,
-      "scheduled_time_local": "2026-12-23T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 4,
-    "first_comments_total": 32,
+    "first_comments_total": 36,
     "by_page": {
       "page1": {
         "replies": 4,
-        "first_comments": 9
+        "first_comments": 10
       },
       "page2": {
         "replies": 0,
-        "first_comments": 8
+        "first_comments": 9
       },
       "page3": {
         "replies": 0,
-        "first_comments": 9
+        "first_comments": 10
       },
       "page5": {
         "replies": 0,
-        "first_comments": 4
+        "first_comments": 5
       },
       "page4": {
         "replies": 0,
@@ -1299,6 +1287,34 @@
       }
     },
     "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page2",
+        "page_name": "FlipSide Frames",
+        "at": "2026-12-27T20:52:54.026619+00:00",
+        "preview": "Be honest: If someone climbed into your house three times, stole your savings, and broke your stairs on the way out — wo"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page5",
+        "page_name": "Que Doc",
+        "at": "2026-12-27T16:28:26.712261+00:00",
+        "preview": "सच बताना — जब घर में आलू थोड़ा हरा या अंकुरित हो जाता है, तो आप उसे (1) काटकर सब्ज़ी में बना लेते हो, या (2) सीधा फेंक द"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page3",
+        "page_name": "PauseLock USA",
+        "at": "2026-12-27T16:28:15.624394+00:00",
+        "preview": "Be honest — how many tries did it take to lock this 18-Wheeler at 100%? 🚛🔥 Drop your best screenshot below! 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page1",
+        "page_name": "BlinkShift",
+        "at": "2026-12-27T16:27:59.125884+00:00",
+        "preview": "BE HONEST 👇 Which cog did you guess BEFORE the reveal—and did you actually track COG #8 on your first try, or did the tw"
+      },
       {
         "kind": "first_comment",
         "slot": "page4",
@@ -1445,34 +1461,6 @@
         "page_name": "PauseLock USA",
         "at": "2026-12-25T05:41:54.840261+00:00",
         "preview": "Be honest — how many tries did it take you to lock the Yellow Corvette Z06 at 100%? 🏎️👇 Drop your screenshot right here"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T05:41:50.845676+00:00",
-        "preview": "Monster Truck fans — how many tries did it take to hit 100% PERFECT LOCK on this beast? 😂👇 Drop your screenshot right he"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T05:41:46.152045+00:00",
-        "preview": "Mustang fans & reflex pros — how many tries did it take to hit 100% PERFECT LOCK? 😂👇 Drop your screenshot right here so"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T05:41:41.127952+00:00",
-        "preview": "Real truckers & reflex pros — how many tries did it take to hit 100% PERFECT LOCK on this Peterbilt 389? 😂👇 Drop your sc"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T05:41:36.830272+00:00",
-        "preview": "Be honest — how many tries did it take you?! 😂👇 Drop your screenshot right here so we can rate your timing out of 10! 🏆"
       }
     ]
   }
