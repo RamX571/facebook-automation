@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T07:13:10Z",
+  "generated_at": "2026-12-27T13:12:08Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -75,51 +75,15 @@
     }
   ],
   "queue_summary": {
-    "total_logged": 104,
-    "upcoming_count": 68,
-    "published_logged_count": 36,
-    "thumbnail_uploaded_count": 104,
+    "total_logged": 108,
+    "upcoming_count": 69,
+    "published_logged_count": 39,
+    "thumbnail_uploaded_count": 108,
     "by_type": {
-      "reel": 104
+      "reel": 108
     }
   },
   "queue": [
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Can You Lock This 18-Wheeler at 100%? 🚛⚡ 99% Fail on the First Try!",
-      "label": "video_11",
-      "video_type": "reel",
-      "fb_video_id": "3021422374891254",
-      "scheduled_publish_time": 1798374600,
-      "scheduled_time_local": "2026-12-27T18:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "TITANIUM GEAR: Only 1% Track the Plasma Core Across Both Gears! ⚙️🔥 (10-Cog Eye Test)",
-      "label": "video_27",
-      "video_type": "reel",
-      "fb_video_id": "1720712856061093",
-      "scheduled_publish_time": 1798376400,
-      "scheduled_time_local": "2026-12-27T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "Hara Aaloo Ubalne Se Zeher Khatm Hota Hai? 😱🥔",
-      "label": "Video 13 - Hara_Aaloo_Solanine_Toxin",
-      "video_type": "reel",
-      "fb_video_id": "2639220073218692",
-      "scheduled_publish_time": 1798376400,
-      "scheduled_time_local": "2026-12-27T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page2",
       "page_name": "FlipSide Frames",
@@ -853,6 +817,18 @@
       "is_future": true
     },
     {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "99% Lose the Sun-Gold Orb! Sapphire Origami 60fps Eye Test",
+      "label": "video_46",
+      "video_type": "reel",
+      "fb_video_id": "1787545143144873",
+      "scheduled_publish_time": 1799191800,
+      "scheduled_time_local": "2027-01-06T05:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page3",
       "page_name": "PauseLock USA",
       "title": "Only 1% Can Lock This Vintage Popcorn Cart at 100%",
@@ -889,6 +865,18 @@
       "is_future": true
     },
     {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Can You Track the Cyan-Plasma Star? Copper Astrolabe 60fps Eye Test",
+      "label": "video_47",
+      "video_type": "reel",
+      "fb_video_id": "4599054800362673",
+      "scheduled_publish_time": 1799240400,
+      "scheduled_time_local": "2027-01-06T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page3",
       "page_name": "PauseLock USA",
       "title": "Only 1% Can Lock This Retro 80s Boombox at 100%",
@@ -899,6 +887,66 @@
       "scheduled_time_local": "2027-01-07T05:30:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": true
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "99% Miss the Classic Yellow 4x4 Jeep Alignment Lock",
+      "label": "video_33",
+      "video_type": "reel",
+      "fb_video_id": "1238786842048903",
+      "scheduled_publish_time": 1799325000,
+      "scheduled_time_local": "2027-01-07T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Only 1% Can Lock This Iconic American Lighthouse at 100%",
+      "label": "video_34",
+      "video_type": "reel",
+      "fb_video_id": "1474411821063283",
+      "scheduled_publish_time": 1799366400,
+      "scheduled_time_local": "2027-01-08T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "TITANIUM GEAR: Only 1% Track the Plasma Core Across Both Gears! ⚙️🔥 (10-Cog Eye Test)",
+      "label": "video_27",
+      "video_type": "reel",
+      "fb_video_id": "1720712856061093",
+      "scheduled_publish_time": 1798376400,
+      "scheduled_time_local": "2026-12-27T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page5",
+      "page_name": "Que Doc",
+      "title": "Hara Aaloo Ubalne Se Zeher Khatm Hota Hai? 😱🥔",
+      "label": "Video 13 - Hara_Aaloo_Solanine_Toxin",
+      "video_type": "reel",
+      "fb_video_id": "2639220073218692",
+      "scheduled_publish_time": 1798376400,
+      "scheduled_time_local": "2026-12-27T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Lock This 18-Wheeler at 100%? 🚛⚡ 99% Fail on the First Try!",
+      "label": "video_11",
+      "video_type": "reel",
+      "fb_video_id": "3021422374891254",
+      "scheduled_publish_time": 1798374600,
+      "scheduled_time_local": "2026-12-27T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
     },
     {
       "slot": "page4",
@@ -1221,42 +1269,6 @@
       "fb_video_id": "1803836830725566",
       "scheduled_publish_time": 1798043400,
       "scheduled_time_local": "2026-12-23T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "ONLY 1% TRACK THE CYAN DIAMOND! 👑💎 (8-Crown Golden Eye Test)",
-      "label": "video_19",
-      "video_type": "reel",
-      "fb_video_id": "1202987985486185",
-      "scheduled_publish_time": 1798030800,
-      "scheduled_time_local": "2026-12-23T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "Gas Geyser Se 10 Minute Mein Behosh? 😱 Band Bathroom Ka Silent Killer!",
-      "label": "Video 09 - Gas_Geyser_Silent_Death",
-      "video_type": "reel",
-      "fb_video_id": "1014042311360627",
-      "scheduled_publish_time": 1798030800,
-      "scheduled_time_local": "2026-12-23T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "99% Fail to Pause This Chrome-Red Peterbilt 389! Can You Lock It at 100%? 🔥🚛",
-      "label": "video_3",
-      "video_type": "reel",
-      "fb_video_id": "1018402264215767",
-      "scheduled_publish_time": 1798029000,
-      "scheduled_time_local": "2026-12-23T18:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
     }
