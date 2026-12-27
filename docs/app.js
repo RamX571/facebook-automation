@@ -697,8 +697,8 @@
       }
       el.chartContainer.append(wrap);
       el.chartLegend.append(
-        makeLegend("Published Reels", "#3b82f6"),
-        makeLegend("Scheduled Queue", "#38bdf8"),
+        makeLegend("Published Reels", "#ef4444"),
+        makeLegend("Scheduled Queue", "#3b82f6"),
       );
       return;
     }
@@ -714,12 +714,12 @@
     const isPipeline = state.chartMode === "pipeline";
     const series = isPipeline
       ? [
-          { key: "uploaded", label: "Published", color: "#3b82f6" },
-          { key: "scheduled", label: "Scheduled", color: "#38bdf8" },
+          { key: "uploaded", label: "Published", color: "#ef4444" },
+          { key: "scheduled", label: "Scheduled", color: "#3b82f6" },
         ]
       : [
-          { key: "followers", label: "Followers", color: "#34d399" },
-          { key: "likes", label: "Page Likes", color: "#60a5fa" },
+          { key: "followers", label: "Followers", color: "#3b82f6" },
+          { key: "likes", label: "Page Likes", color: "#ef4444" },
         ];
 
     const W = 760;

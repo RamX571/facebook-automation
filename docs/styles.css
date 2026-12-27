@@ -1,36 +1,46 @@
 /* ==========================================================================
-   Facebook Automation Command Center — Production Liquid Glass Design System
-   Obsidian sapphire aesthetic, WCAG-calibrated contrast, mobile-first layout.
+   Facebook Automation Command Center — Red & Blue Liquid Glass Design System
+   Deep midnight canvas with balanced crimson red & royal blue accents.
    ========================================================================== */
 
 :root {
-  --bg-canvas: #060b16;
-  --bg-elevated: #0c1426;
+  --bg-canvas: #060913;
+  --bg-elevated: #0c1222;
 
-  --text-primary: #f5f8fd;
-  --text-secondary: rgba(226, 236, 250, 0.84);
-  --text-muted: rgba(203, 218, 240, 0.68);
+  --text-primary: #f6f8fd;
+  --text-secondary: rgba(230, 236, 248, 0.86);
+  --text-muted: rgba(203, 214, 236, 0.7);
 
-  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-bg: rgba(255, 255, 255, 0.052);
   --glass-bg-hover: rgba(255, 255, 255, 0.088);
-  --glass-bg-strong: rgba(11, 18, 34, 0.9);
+  --glass-bg-strong: rgba(10, 14, 28, 0.92);
   --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-border-hover: rgba(255, 255, 255, 0.22);
+  --glass-border-hover: rgba(255, 255, 255, 0.24);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-  --glass-shadow: 0 22px 54px rgba(0, 0, 0, 0.44), 0 4px 16px rgba(0, 0, 0, 0.26);
+  --glass-shadow: 0 22px 54px rgba(0, 0, 0, 0.48), 0 4px 16px rgba(0, 0, 0, 0.28);
 
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-soft: rgba(59, 130, 246, 0.18);
-  --cyan: #38bdf8;
-  --cyan-soft: rgba(56, 189, 248, 0.16);
+  --blue: #2563eb;
+  --blue-bright: #3b82f6;
+  --blue-light: #60a5fa;
+  --blue-soft: rgba(37, 99, 235, 0.22);
 
-  --ok: #34d399;
-  --ok-soft: rgba(52, 211, 153, 0.15);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.15);
-  --err: #fb7185;
-  --err-soft: rgba(251, 113, 133, 0.15);
+  --red: #dc2626;
+  --red-bright: #ef4444;
+  --red-light: #f87171;
+  --red-soft: rgba(239, 68, 68, 0.2);
+
+  --accent: var(--blue);
+  --accent-hover: var(--blue-light);
+  --accent-soft: var(--blue-soft);
+  --cyan: var(--blue-light);
+  --cyan-soft: var(--blue-soft);
+
+  --ok: #22c55e;
+  --ok-soft: rgba(34, 197, 94, 0.16);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.16);
+  --err: #f87171;
+  --err-soft: rgba(239, 68, 68, 0.18);
 
   --radius-xl: 22px;
   --radius-lg: 18px;
@@ -105,38 +115,39 @@ body {
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: radial-gradient(circle at 18% 0%, #0e2040 0%, var(--bg-canvas) 56%, #03060d 100%);
+  background: radial-gradient(circle at 12% 0%, #240c14 0%, transparent 42%),
+              radial-gradient(circle at 88% 0%, #0b1f45 0%, var(--bg-canvas) 62%, #04060d 100%);
 }
 
 .ambient-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(100px);
-  opacity: 0.65;
+  filter: blur(110px);
+  opacity: 0.72;
 }
 
 .ambient-orb-a {
   width: min(56vw, 660px);
   height: min(56vw, 660px);
-  top: -200px;
-  left: -140px;
-  background: radial-gradient(circle, hsla(214, 90%, 48%, 0.34), transparent 68%);
+  top: -190px;
+  left: -150px;
+  background: radial-gradient(circle, hsla(356, 86%, 48%, 0.34), transparent 68%);
 }
 
 .ambient-orb-b {
-  width: min(48vw, 560px);
-  height: min(48vw, 560px);
-  top: 14%;
-  right: -180px;
-  background: radial-gradient(circle, hsla(196, 86%, 44%, 0.22), transparent 68%);
+  width: min(54vw, 640px);
+  height: min(54vw, 640px);
+  top: -140px;
+  right: -160px;
+  background: radial-gradient(circle, hsla(217, 94%, 52%, 0.38), transparent 68%);
 }
 
 .ambient-orb-c {
   width: min(52vw, 620px);
   height: min(52vw, 620px);
   bottom: -240px;
-  left: 26%;
-  background: radial-gradient(circle, hsla(218, 72%, 34%, 0.25), transparent 70%);
+  left: 28%;
+  background: radial-gradient(circle, hsla(218, 76%, 32%, 0.28), transparent 70%);
 }
 
 .glass-surface {
@@ -198,7 +209,7 @@ code {
   height: 34px;
   border-radius: 10px;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.25);
+  box-shadow: -4px 0 14px rgba(239, 68, 68, 0.34), 4px 0 14px rgba(37, 99, 235, 0.42);
 }
 
 .brand-text {
@@ -269,8 +280,8 @@ code {
 
 .nav-pill.is-active {
   color: #fff;
-  background: var(--accent);
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+  background: linear-gradient(180deg, var(--blue-bright) 0%, var(--blue) 100%);
+  box-shadow: inset 0 -2px 0 var(--red-bright), 0 4px 16px rgba(37, 99, 235, 0.42);
 }
 
 .topbar-actions {
@@ -326,13 +337,13 @@ code {
 
 .btn-primary {
   color: #fff;
-  background: linear-gradient(180deg, #4f94ff 0%, var(--accent) 100%);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(59, 130, 246, 0.34);
+  background: linear-gradient(180deg, var(--red-bright) 0%, var(--red) 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px rgba(220, 38, 38, 0.36);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+  background: linear-gradient(180deg, #f87171 0%, var(--red-bright) 100%);
 }
 
 .btn-primary:disabled {
@@ -516,6 +527,14 @@ select:focus-visible {
   border-color: var(--glass-border-hover);
 }
 
+.kpi-card:nth-child(odd) {
+  background: linear-gradient(160deg, rgba(37, 99, 235, 0.14) 0%, var(--glass-bg) 56%, rgba(255, 255, 255, 0.025) 100%);
+}
+
+.kpi-card:nth-child(even) {
+  background: linear-gradient(160deg, rgba(239, 68, 68, 0.13) 0%, var(--glass-bg) 56%, rgba(255, 255, 255, 0.025) 100%);
+}
+
 .kpi-head {
   display: flex;
   flex-wrap: wrap;
@@ -606,13 +625,13 @@ select:focus-visible {
 }
 
 .health-dot.is-ok {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16);
+  background: var(--blue-bright);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
 }
 
 .health-dot.is-info {
-  background: var(--cyan);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  background: var(--red-bright);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
 }
 
 .health-label {
@@ -704,8 +723,9 @@ select:focus-visible {
 }
 
 .seg-btn.is-active {
-  background: rgba(59, 130, 246, 0.24);
-  color: #eff6ff;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.34), rgba(220, 38, 38, 0.24));
+  color: #fef2f2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 /* SVG Chart */
@@ -818,12 +838,12 @@ select:focus-visible {
 
 .stack-seg-pub {
   height: 100%;
-  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+  background: linear-gradient(90deg, var(--red), var(--red-light));
 }
 
 .stack-seg-sched {
   height: 100%;
-  background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+  background: linear-gradient(90deg, var(--blue), var(--blue-light));
 }
 
 /* Flat Hairline Lists (zero nested card boxes) */
@@ -1078,22 +1098,22 @@ select:focus-visible {
   justify-content: center;
   font-size: 0.92rem;
   font-weight: 700;
-  color: #f0f9ff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: linear-gradient(145deg, rgba(59, 130, 246, 0.36), rgba(56, 189, 248, 0.18));
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.56), rgba(59, 130, 246, 0.26));
 }
 
 .page-monogram.slot-page2 {
-  background: linear-gradient(145deg, rgba(14, 165, 233, 0.36), rgba(56, 189, 248, 0.16));
+  background: linear-gradient(145deg, rgba(220, 38, 38, 0.56), rgba(239, 68, 68, 0.26));
 }
 .page-monogram.slot-page3 {
-  background: linear-gradient(145deg, rgba(20, 184, 166, 0.34), rgba(45, 212, 191, 0.15));
+  background: linear-gradient(145deg, rgba(29, 78, 216, 0.58), rgba(96, 165, 250, 0.28));
 }
 .page-monogram.slot-page4 {
-  background: linear-gradient(145deg, rgba(100, 116, 139, 0.42), rgba(148, 163, 184, 0.18));
+  background: linear-gradient(145deg, rgba(185, 28, 28, 0.58), rgba(248, 113, 113, 0.24));
 }
 .page-monogram.slot-page5 {
-  background: linear-gradient(145deg, rgba(2, 132, 199, 0.38), rgba(59, 130, 246, 0.18));
+  background: linear-gradient(145deg, rgba(220, 38, 38, 0.48), rgba(37, 99, 235, 0.48));
 }
 
 .page-title-group {
@@ -1280,26 +1300,26 @@ select:focus-visible {
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 6px;
-  background: rgba(59, 130, 246, 0.16);
+  background: rgba(37, 99, 235, 0.24);
   color: #bfdbfe;
   white-space: nowrap;
 }
 
 .page-tag.slot-page2 {
-  background: rgba(14, 165, 233, 0.16);
-  color: #bae6fd;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
 }
 .page-tag.slot-page3 {
-  background: rgba(20, 184, 166, 0.16);
-  color: #99f6e4;
+  background: rgba(59, 130, 246, 0.22);
+  color: #dbeafe;
 }
 .page-tag.slot-page4 {
-  background: rgba(148, 163, 184, 0.16);
-  color: #e2e8f0;
+  background: rgba(220, 38, 38, 0.24);
+  color: #fecaca;
 }
 .page-tag.slot-page5 {
-  background: rgba(2, 132, 199, 0.18);
-  color: #bae6fd;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.24), rgba(37, 99, 235, 0.26));
+  color: #f8fafc;
 }
 
 .load-more-wrap {
@@ -1443,7 +1463,8 @@ select:focus-visible {
 
 .dock-btn.is-active {
   color: #fff;
-  background: rgba(59, 130, 246, 0.28);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.36), rgba(37, 99, 235, 0.28));
+  box-shadow: inset 0 -2px 0 var(--red-bright);
 }
 
 /* Drawer / Modal */
