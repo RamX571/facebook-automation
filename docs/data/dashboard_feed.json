@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T06:22:46Z",
+  "generated_at": "2026-12-28T22:25:00Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -75,63 +75,15 @@
     }
   ],
   "queue_summary": {
-    "total_logged": 108,
+    "total_logged": 112,
     "upcoming_count": 65,
-    "published_logged_count": 43,
-    "thumbnail_uploaded_count": 108,
+    "published_logged_count": 47,
+    "thumbnail_uploaded_count": 112,
     "by_type": {
-      "reel": 108
+      "reel": 112
     }
   },
   "queue": [
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Can You Power Up This Bald Eagle Bulb at 100%? 🦅💡 99% Fail on the First Try!",
-      "label": "video_13",
-      "video_type": "reel",
-      "fb_video_id": "1749550603496303",
-      "scheduled_publish_time": 1798461000,
-      "scheduled_time_local": "2026-12-28T18:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "AMBER COMPASS: Only 1% Track the Violet Star Through the Polar Flip! 🧭✨ (10-Dial Eye Test)",
-      "label": "video_29",
-      "video_type": "reel",
-      "fb_video_id": "1736757791401238",
-      "scheduled_publish_time": 1798462800,
-      "scheduled_time_local": "2026-12-28T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "Kharoch Lage Non-Stick Tawe Par Roti = Teflon Flu? 😱🍳",
-      "label": "Video 14 - Kharoch_Lage_NonStick_Tawa_Teflon_Flu",
-      "video_type": "reel",
-      "fb_video_id": "1141111858924251",
-      "scheduled_publish_time": 1798462800,
-      "scheduled_time_local": "2026-12-28T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Sid From Toy Story Wasn't a Villain (He Was Just a Lonely Kid Nobody Noticed)",
-      "label": "video_13",
-      "video_type": "reel",
-      "fb_video_id": "1515529253450521",
-      "scheduled_publish_time": 1798475400,
-      "scheduled_time_local": "2026-12-28T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page1",
       "page_name": "BlinkShift",
@@ -829,6 +781,18 @@
       "is_future": true
     },
     {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Can You Track the Lime Core Through 9 Rose-Quartz Prisms?",
+      "label": "video_48",
+      "video_type": "reel",
+      "fb_video_id": "1720071202855366",
+      "scheduled_publish_time": 1799278200,
+      "scheduled_time_local": "2027-01-07T05:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page3",
       "page_name": "PauseLock USA",
       "title": "Only 1% Can Lock This Retro 80s Boombox at 100%",
@@ -853,6 +817,18 @@
       "is_future": true
     },
     {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Which Emerald Maze Tile Hides the Glowing Orange Core?",
+      "label": "video_49",
+      "video_type": "reel",
+      "fb_video_id": "1540722971324482",
+      "scheduled_publish_time": 1799326800,
+      "scheduled_time_local": "2027-01-07T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page3",
       "page_name": "PauseLock USA",
       "title": "Only 1% Can Lock This Iconic American Lighthouse at 100%",
@@ -863,6 +839,78 @@
       "scheduled_time_local": "2027-01-08T05:30:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": true
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Pause Right When This Classic 1950s American Tow Truck Locks at 100%",
+      "label": "video_35",
+      "video_type": "reel",
+      "fb_video_id": "3733628646802401",
+      "scheduled_publish_time": 1799411400,
+      "scheduled_time_local": "2027-01-08T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Line Up This Classic 1940s American Biplane at 100%?",
+      "label": "video_36",
+      "video_type": "reel",
+      "fb_video_id": "30441585075530547",
+      "scheduled_publish_time": 1799452800,
+      "scheduled_time_local": "2027-01-09T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "Sid From Toy Story Wasn't a Villain (He Was Just a Lonely Kid Nobody Noticed)",
+      "label": "video_13",
+      "video_type": "reel",
+      "fb_video_id": "1515529253450521",
+      "scheduled_publish_time": 1798475400,
+      "scheduled_time_local": "2026-12-28T22:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "AMBER COMPASS: Only 1% Track the Violet Star Through the Polar Flip! 🧭✨ (10-Dial Eye Test)",
+      "label": "video_29",
+      "video_type": "reel",
+      "fb_video_id": "1736757791401238",
+      "scheduled_publish_time": 1798462800,
+      "scheduled_time_local": "2026-12-28T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page5",
+      "page_name": "Que Doc",
+      "title": "Kharoch Lage Non-Stick Tawe Par Roti = Teflon Flu? 😱🍳",
+      "label": "Video 14 - Kharoch_Lage_NonStick_Tawa_Teflon_Flu",
+      "video_type": "reel",
+      "fb_video_id": "1141111858924251",
+      "scheduled_publish_time": 1798462800,
+      "scheduled_time_local": "2026-12-28T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Power Up This Bald Eagle Bulb at 100%? 🦅💡 99% Fail on the First Try!",
+      "label": "video_13",
+      "video_type": "reel",
+      "fb_video_id": "1749550603496303",
+      "scheduled_publish_time": 1798461000,
+      "scheduled_time_local": "2026-12-28T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
     },
     {
       "slot": "page2",
@@ -1175,75 +1223,27 @@
       "scheduled_time_local": "2026-12-25T05:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Curiosity Never Killed the Cat — The Original 1598 Line Wasn't Even About Curiosity",
-      "label": "video_5",
-      "video_type": "reel",
-      "fb_video_id": "1042234138944534",
-      "scheduled_publish_time": 1798129800,
-      "scheduled_time_local": "2026-12-24T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "99% Lose the Laser Lime Orb on Move 9 — Can You Track VELVET PENTAGON? 🟢👀",
-      "label": "video_21",
-      "video_type": "reel",
-      "fb_video_id": "1491640675626107",
-      "scheduled_publish_time": 1798117200,
-      "scheduled_time_local": "2026-12-24T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "Subah Thande Paani Se Nahane Par Stroke? ❄️🧠",
-      "label": "Video 10 - Bathroom_Stroke_Cold_Water",
-      "video_type": "reel",
-      "fb_video_id": "3016637252063607",
-      "scheduled_publish_time": 1798117200,
-      "scheduled_time_local": "2026-12-24T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "99% Fail to Pause This Neon-Orange Monster Truck! Can You Lock It at 100%? 🔥🚜",
-      "label": "video_5",
-      "video_type": "reel",
-      "fb_video_id": "1522880393026203",
-      "scheduled_publish_time": 1798115400,
-      "scheduled_time_local": "2026-12-24T18:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 4,
-    "first_comments_total": 38,
+    "first_comments_total": 43,
     "by_page": {
       "page1": {
         "replies": 4,
-        "first_comments": 11
+        "first_comments": 12
       },
       "page2": {
         "replies": 0,
-        "first_comments": 9
+        "first_comments": 11
       },
       "page3": {
         "replies": 0,
-        "first_comments": 11
+        "first_comments": 12
       },
       "page5": {
         "replies": 0,
-        "first_comments": 5
+        "first_comments": 6
       },
       "page4": {
         "replies": 0,
@@ -1251,6 +1251,41 @@
       }
     },
     "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page5",
+        "page_name": "Que Doc",
+        "at": "2026-12-28T17:51:51.647410+00:00",
+        "preview": "Be honest: does your kitchen still have a scratched non-stick pan? Comment 'YES' or 'NO' below and share this with whoev"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page3",
+        "page_name": "PauseLock USA",
+        "at": "2026-12-28T17:51:39.804708+00:00",
+        "preview": "Be honest — did you power up the Golden Eagle at 100% on your first try? 🦅⚡ Drop your best screenshot below! 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page2",
+        "page_name": "FlipSide Frames",
+        "at": "2026-12-28T17:51:30.483894+00:00",
+        "preview": "Be honest: if your toys came alive and cornered you in your own backyard at age 11, you'd still be in therapy too. Did S"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page1",
+        "page_name": "BlinkShift",
+        "at": "2026-12-28T17:51:18.777759+00:00",
+        "preview": "BE HONEST 👇 Which dial did you pick BEFORE the reveal—and did you actually track DIAL #6 on your first try, or did the p"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page2",
+        "page_name": "FlipSide Frames",
+        "at": "2026-12-28T07:14:20.933833+00:00",
+        "preview": "Be honest: in your house, could you stack a +4 on top of a +4, or did that start an instant argument? 👇"
+      },
       {
         "kind": "first_comment",
         "slot": "page3",
@@ -1390,41 +1425,6 @@
         "page_name": "Que Doc",
         "at": "2026-12-25T17:54:43.624159+00:00",
         "preview": "Sach batana —"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T17:54:35.293281+00:00",
-        "preview": "Be honest — how many tries did it take you to lock the Classic Red Fire Engine at 100%? 🚒👇 Drop your screenshot right he"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page2",
-        "page_name": "FlipSide Frames",
-        "at": "2026-12-25T17:54:27.787274+00:00",
-        "preview": "Be honest: as an adult, do you relate more to the Whos in the valley, or to the guy up on Mount Crumpit who just needed"
-      },
-      {
-        "kind": "reply",
-        "slot": "page1",
-        "page_name": "BlinkShift",
-        "at": "2026-12-25T17:54:19.311442+00:00",
-        "preview": "Solid guess! Did you keep your eyes locked all the way to the reveal? 👀🔥"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page1",
-        "page_name": "BlinkShift",
-        "at": "2026-12-25T17:54:13.481380+00:00",
-        "preview": "Drop your guess (1–10) BEFORE the reveal! 👇⏳ Reply with \"FIRST TRY 🔥\" if you tracked the Turquoise Core all the way to t"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page5",
-        "page_name": "Que Doc",
-        "at": "2026-12-25T05:42:08.267658+00:00",
-        "preview": "Tip: Always start your winter bath from your feet upward — never pour ice-cold water straight on your head! Tag your par"
       }
     ]
   }
