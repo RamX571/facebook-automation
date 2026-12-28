@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T22:14:09Z",
+  "generated_at": "2026-12-28T06:22:46Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -76,50 +76,14 @@
   ],
   "queue_summary": {
     "total_logged": 108,
-    "upcoming_count": 68,
-    "published_logged_count": 40,
+    "upcoming_count": 65,
+    "published_logged_count": 43,
     "thumbnail_uploaded_count": 108,
     "by_type": {
       "reel": 108
     }
   },
   "queue": [
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "CRIMSON LOTUS: Only 1% Track the Pearl Dewdrop Without Blinking! 🪷💧 (9-Petal Eye Test)",
-      "label": "video_28",
-      "video_type": "reel",
-      "fb_video_id": "1705319857796921",
-      "scheduled_publish_time": 1798414200,
-      "scheduled_time_local": "2026-12-28T05:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Can You Lock This Green Tractor at 100%? 🚜⚡ 99% Miss on the First Try!",
-      "label": "video_12",
-      "video_type": "reel",
-      "fb_video_id": "1838597494071556",
-      "scheduled_publish_time": 1798416000,
-      "scheduled_time_local": "2026-12-28T05:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Why the UNO +4 Card Actually Saved You",
-      "label": "video_12",
-      "video_type": "reel",
-      "fb_video_id": "1699926051784287",
-      "scheduled_publish_time": 1798417800,
-      "scheduled_time_local": "2026-12-28T06:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page3",
       "page_name": "PauseLock USA",
@@ -903,6 +867,42 @@
     {
       "slot": "page2",
       "page_name": "FlipSide Frames",
+      "title": "Why the UNO +4 Card Actually Saved You",
+      "label": "video_12",
+      "video_type": "reel",
+      "fb_video_id": "1699926051784287",
+      "scheduled_publish_time": 1798417800,
+      "scheduled_time_local": "2026-12-28T06:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Lock This Green Tractor at 100%? 🚜⚡ 99% Miss on the First Try!",
+      "label": "video_12",
+      "video_type": "reel",
+      "fb_video_id": "1838597494071556",
+      "scheduled_publish_time": 1798416000,
+      "scheduled_time_local": "2026-12-28T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "CRIMSON LOTUS: Only 1% Track the Pearl Dewdrop Without Blinking! 🪷💧 (9-Petal Eye Test)",
+      "label": "video_28",
+      "video_type": "reel",
+      "fb_video_id": "1705319857796921",
+      "scheduled_publish_time": 1798414200,
+      "scheduled_time_local": "2026-12-28T05:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
       "title": "The Giant in Jack & the Beanstalk Wasn't the Monster — He Was Robbed",
       "label": "video_11",
       "video_type": "reel",
@@ -1223,51 +1223,15 @@
       "scheduled_time_local": "2026-12-24T18:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Charlotte Didn't Spin Those Words to Become Famous — She Knew She Wouldn't Survive the Fall",
-      "label": "video_4",
-      "video_type": "reel",
-      "fb_video_id": "2134514370514398",
-      "scheduled_publish_time": 1798072200,
-      "scheduled_time_local": "2026-12-24T06:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "99% Fail to Pause This Electric-Blue Mustang GT! Can You Lock It at 100%? 🔥🏎️",
-      "label": "video_4",
-      "video_type": "reel",
-      "fb_video_id": "1167474519456257",
-      "scheduled_publish_time": 1798070400,
-      "scheduled_time_local": "2026-12-24T05:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "ONLY 1% TRACK THE AMBER EMBER! ❄️🔥 (9-Crystal Frost Prism Eye Test)",
-      "label": "video_20",
-      "video_type": "reel",
-      "fb_video_id": "1025518100143100",
-      "scheduled_publish_time": 1798068600,
-      "scheduled_time_local": "2026-12-24T05:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 4,
-    "first_comments_total": 36,
+    "first_comments_total": 38,
     "by_page": {
       "page1": {
         "replies": 4,
-        "first_comments": 10
+        "first_comments": 11
       },
       "page2": {
         "replies": 0,
@@ -1275,7 +1239,7 @@
       },
       "page3": {
         "replies": 0,
-        "first_comments": 10
+        "first_comments": 11
       },
       "page5": {
         "replies": 0,
@@ -1287,6 +1251,20 @@
       }
     },
     "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page3",
+        "page_name": "PauseLock USA",
+        "at": "2026-12-28T00:28:46.679519+00:00",
+        "preview": "Be honest — how many tries did it take to lock this beast at 100%? 🚜🔥 Drop your best screenshot below! 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page1",
+        "page_name": "BlinkShift",
+        "at": "2026-12-28T00:28:30.393847+00:00",
+        "preview": "BE HONEST 👇 Which petal did you pick BEFORE the reveal—and did you actually track PETAL #5 on your first try, or did you"
+      },
       {
         "kind": "first_comment",
         "slot": "page2",
@@ -1447,20 +1425,6 @@
         "page_name": "Que Doc",
         "at": "2026-12-25T05:42:08.267658+00:00",
         "preview": "Tip: Always start your winter bath from your feet upward — never pour ice-cold water straight on your head! Tag your par"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page5",
-        "page_name": "Que Doc",
-        "at": "2026-12-25T05:42:04.467000+00:00",
-        "preview": "IMPORTANT: Is your bathroom exhaust fan or window open when the gas geyser runs? Share this with your family WhatsApp gr"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-25T05:41:54.840261+00:00",
-        "preview": "Be honest — how many tries did it take you to lock the Yellow Corvette Z06 at 100%? 🏎️👇 Drop your screenshot right here"
       }
     ]
   }
