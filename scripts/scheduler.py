@@ -528,7 +528,8 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             in_fence = not in_fence
             current_lines.append(line)
             continue
-        heading_match = None if in_fence else re.match(r"^(#{1,4})\s+(.+?)\s*$", line)
+        heading_line = re.sub(r"^((?:\\#){1,4})(?=\s)", lambda m: m.group(1).replace("\\", ""), line)
+        heading_match = None if in_fence else re.match(r"^(#{1,4})\s+(.+?)\s*$", heading_line)
         if heading_match:
             sections.append((current_heading, "\n".join(current_lines)))
             current_heading = unescape_google_markdown(heading_match.group(2)).strip()
@@ -592,6 +593,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             t,
             flags=re.IGNORECASE,
         ).strip()
+        t = re.sub(r"\s*\*?\((?:recommended|selected|primary)\)\*?\s*$", "", t, flags=re.IGNORECASE).strip()
         t = t.replace("**", "").replace("__", "").strip("`").strip()
         if t.startswith("*") and t.endswith("*") and len(t) > 2:
             t = t[1:-1].strip()
@@ -603,7 +605,10 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
         h_low = heading.lower()
         if not heading:
             continue
-        if "facebook" in h_low and ("reel" in h_low or "caption" in h_low or "post" in h_low):
+        is_instruction_heading = any(
+            word in h_low for word in ("checklist", "upload guide", "instructions", "workflow", "settings", "schedule")
+        )
+        if "facebook" in h_low and ("reel" in h_low or "caption" in h_low or "post" in h_low) and not is_instruction_heading:
             fb_title_match = re.search(
                 r"\*\*(?:Reel\s+)?Title[^*]*:\*\*\s*(?:```[a-zA-Z0-9_-]*\n(.*?)```|([^\n]+))",
                 body,
@@ -623,7 +628,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                 if cleaned_body and not re.match(r"^\*\*(?:Page|Channel|Account|Platform)\b", cleaned_body, flags=re.IGNORECASE):
                     fb_description = cleaned_body
             continue
-        if "instagram" in h_low and ("reel" in h_low or "caption" in h_low):
+        if "instagram" in h_low and ("reel" in h_low or "caption" in h_low) and not is_instruction_heading:
             ig_cap_match = re.search(
                 r"\*\*(?:Instagram\s+)?Caption[^*]*:\*\*\s*(```[a-zA-Z0-9_-]*\n.*?```|.+)",
                 body,
@@ -656,13 +661,18 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
                 first_lines = [ln.strip() for ln in candidate.split("\n") if ln.strip()]
                 candidate = first_lines[0] if first_lines else ""
             title = _clean_title_line(candidate)
-        elif "caption" in h_low and "page bio" not in h_low:
+        elif ("caption" in h_low or "description" in h_low) and "page bio" not in h_low and not is_instruction_heading:
             if not description and "instagram" not in h_low:
                 description = _clean_metadata_block(body)
             elif not description:
                 description = _clean_metadata_block(body)
         elif not pinned_comment and "pinned" in h_low and "comment" in h_low:
-            pinned_comment = _clean_metadata_block(body)
+            cleaned_pin = _clean_metadata_block(body)
+            pin_lines = [
+                ln for ln in cleaned_pin.split("\n")
+                if not re.match(r"^\s*Algorithm\s+Note\s*:", ln, flags=re.IGNORECASE)
+            ]
+            pinned_comment = "\n".join(pin_lines).strip()
         elif "hashtag" in h_low and "caption" not in h_low:
             for tag in re.findall(r"#[A-Za-z0-9_]+", unescape_google_markdown(body)):
                 if tag.lower() not in {existing.lower() for existing in hashtag_pool}:
@@ -690,7 +700,9 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
         title = fallback_title.strip()
 
     title = title.replace("**", "").replace("__", "").strip()
-    description = re.sub(r"\s*#shorts(?:feed)?\b", "", description, flags=re.IGNORECASE)
+    description = re.sub(r"[ \t]*#shorts(?:feed)?\b[ \t]*", " ", description, flags=re.IGNORECASE)
+    description = re.sub(r"[ \t]+\n", "\n", description)
+    description = re.sub(r"\n[ \t]+", "\n", description)
     description = description.replace("**", "").strip()
     pinned_comment = pinned_comment.replace("**", "").strip()
 

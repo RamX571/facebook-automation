@@ -213,6 +213,41 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(m5["description"], "Classic muscle car test!\n#PauseChallenge #Mustang")
         self.assertEqual(m5["pinned_comment"], "First try or second?")
 
+        p1_with_checklist = (
+            "## Title\n\nTrack the Lime Core\n\n"
+            "## Caption\n\nKeep your eyes locked!\n\n#BlinkShift #USA\n\n"
+            "## Pinned Comment\n\nWhich prism?\n\n"
+            "## Facebook Reels Upload Checklist\n\n1. Open Meta Business Suite...\n"
+        )
+        m6 = scheduler.parse_markdown_metadata(p1_with_checklist)
+        self.assertEqual(m6["title"], "Track the Lime Core")
+        self.assertEqual(m6["description"], "Keep your eyes locked!\n\n#BlinkShift #USA")
+        self.assertEqual(m6["pinned_comment"], "Which prism?")
+
+        p3_escaped_headings = (
+            "\\#\\# Title\n\nPause the 1950s Tow Truck\n\n"
+            "\\#\\# Caption\n\nTap right at 100% sync. \\#PauseChallenge \\#USA\n\n"
+            "\\#\\# Pinned Comment\n\nHow many tries?\n\n"
+            "Algorithm Note: Pinning a question boosts reach.\n"
+        )
+        m7 = scheduler.parse_markdown_metadata(p3_escaped_headings)
+        self.assertEqual(m7["title"], "Pause the 1950s Tow Truck")
+        self.assertEqual(m7["description"], "Tap right at 100% sync. #PauseChallenge #USA")
+        self.assertEqual(m7["pinned_comment"], "How many tries?")
+
+        p5_description_heading = (
+            "## 3 High-CTR Title Options\n\n"
+            "1. **Gas Geyser Syndrome? Real Cases! \\#shorts** *(Recommended)*\n\n"
+            "## Description (Ready to Copy-Paste)\n\n"
+            "Verified case summary.\n\n\\#shorts \\#hindifacts \\#healthfacts\n\n"
+            "## Pinned Comment (Binary Engagement Poll)\n\n"
+            "Gas or Electric?\n"
+        )
+        m8 = scheduler.parse_markdown_metadata(p5_description_heading)
+        self.assertEqual(m8["title"], "Gas Geyser Syndrome? Real Cases!")
+        self.assertEqual(m8["description"], "Verified case summary.\n\n#hindifacts #healthfacts")
+        self.assertEqual(m8["pinned_comment"], "Gas or Electric?")
+
     def test_select_video_and_thumbnail(self):
         folder_files = [
             {"id": "v_old", "name": "final_v3_2piece.mp4", "mimeType": "video/mp4"},
