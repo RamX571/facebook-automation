@@ -1,3 +1,4 @@
+import { avatar } from "./photos.js";
 import { site, model } from "./platform.js";
 import { chart, spark, distribution, clearChart } from "./charts.js";
 import {
@@ -25,6 +26,8 @@ const repo = "https://github.com/RamX571/" + site.platform + "-automation";
 const singular = yt ? "Channel" : "Page";
 const filters = { q: "", account: "", status: "", type: "", sort: "upcoming" };
 const state = { raw: null, data: null, loaded: null, errors: [], busy: false, limit: 20 };
+const refreshInterval = 2 * 60 * 1000;
+let lastUpdate = 0;
 const tone = (s) =>
   ["Connected", "Live", "Uploaded", "Active", "Success"].includes(s)
     ? "green"
@@ -119,19 +122,35 @@ function setup() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       tick();
-      if (Date.now() - state.loaded > 900000) load();
+      if (Date.now() - state.loaded > 30000) refreshVisible();
     }
   });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) refreshVisible();
+  });
+  setInterval(refreshVisible, refreshInterval);
   setInterval(tick, 1000);
   render();
   load();
 }
-async function fetchFile(key, name) {
+// Check for newly connected accounts while the dashboard stays open.
+function canRefresh() {
+  return (
+    !document.hidden &&
+    navigator.onLine &&
+    !$("#detail").open &&
+    !document.activeElement.matches("#content input, #content select")
+  );
+}
+function refreshVisible() {
+  if (canRefresh()) load({ background: true });
+}
+async function fetchFile(key, name, background) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch("./data/" + name + ".json", {
-      cache: "no-store",
+      cache: background ? "no-cache" : "no-store",
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("Unavailable feed");
@@ -142,28 +161,47 @@ async function fetchFile(key, name) {
     clearTimeout(timer);
   }
 }
-async function load() {
+async function load({ background = false } = {}) {
   if (state.busy) return;
   state.busy = true;
   $("#refresh").disabled = true;
   $("#content").setAttribute("aria-busy", "true");
   const files = Object.entries(site.files);
-  const results = await Promise.allSettled(files.map(([key, name]) => fetchFile(key, name)));
+  const results = await Promise.allSettled(files.map(([key, name]) => fetchFile(key, name, background)));
+  state.busy = false;
+  $("#refresh").disabled = false;
+  $("#content").setAttribute("aria-busy", "false");
+  if (background && !canRefresh()) return;
   const next = {};
-  state.errors = [];
+  const errors = [];
   results.forEach((result, i) => {
     const [key, name] = files[i];
     if (result.status === "fulfilled") next[key] = result.value;
-    else state.errors.push(name + ".json");
+    else errors.push(name + ".json");
   });
+  // Keep the last usable view on a failed background request. Do not reset
+  // focus, scroll or chart interactions when a successful poll is unchanged.
+  if (background && state.data && errors.length) {
+    state.errors = errors;
+    notice();
+    return;
+  }
+  if (
+    background &&
+    !state.errors.length &&
+    Date.now() - lastUpdate < 900000 &&
+    JSON.stringify(next) === JSON.stringify(state.raw)
+  ) {
+    state.loaded = Date.now();
+    return;
+  }
+  state.errors = errors;
   if (Object.keys(next).length) {
     state.raw = next;
     state.loaded = Date.now();
     state.data = model(next);
   }
-  state.busy = false;
-  $("#refresh").disabled = false;
-  $("#content").setAttribute("aria-busy", "false");
+  lastUpdate = Date.now();
   render();
 }
 function notice() {
@@ -234,38 +272,16 @@ function render() {
   tick();
 }
 
-// Account artwork is a local visual identifier, independent of remote profile photos.
-function art(key, wide = false) {
-  const index = Math.max(
-    0,
-    state.data.accounts.findIndex((a) => a.key === key),
-  );
-  const kind = yt ? 4 : index % 5;
-  const node = el("span", "art art-" + kind + (wide ? " cover" : ""));
-  node.setAttribute("aria-hidden", "true");
-  const scene = svg(
-    "svg",
-    { viewBox: "0 0 100 60", preserveAspectRatio: "xMidYMid slice" },
-    svg("circle", { fill: "#fff3cc", cx: kind % 2 ? 40 : 60, cy: 23, r: kind === 2 ? 16 : 11 }),
-    svg("path", {
-      fill: "var(--ridge)",
-      d: [
-        "M0 40L24 17l19 20 12-8 14 8 15-11 16 8v26H0Z",
-        "M0 20Q24 18 44 36T100 24V60H0Z",
-        "M0 37L37 20 70 42 90 16 100 28V60H0Z",
-        "M0 40Q40 10 70 32T100 28V60H0Z",
-        "M0 26Q20 22 37 37L58 25 72 37 90 15 100 20V60H0Z",
-      ][kind],
-    }),
-    svg("path", { fill: "var(--hill)", d: "M0 33Q32 53 59 40T100 33V60H0Z" }),
-    svg("path", { fill: "var(--base)", d: "M0 48Q28 38 55 49T100 45V60H0Z" }),
-  );
-  node.append(scene);
-  if (wide) node.append(icon("play"));
-  return node;
+function accountPhoto(key, name) {
+  return avatar(state.data.accounts.find((account) => account.key === key) || { name });
 }
 function metrics(d) {
-  const stack = el("div", "stack", ...d.accounts.slice(0, 5).map((a) => art(a.key)));
+  const visible = d.accounts.length > 5 ? d.accounts.slice(-3) : d.accounts;
+  const stack = link("#accounts", "stack", ...visible.map(avatar));
+  stack.setAttribute("aria-label", "View all " + site.noun.toLowerCase());
+  if (!visible.length) stack.hidden = true;
+  const remaining = d.accounts.length - visible.length;
+  if (remaining) stack.append(el("span", "extra", "+" + fmt(remaining)));
   const old = d.points.at(-2);
   const delta = (key, text) => {
     if (yt || old?.[key] == null || d[key] == null) return text;
@@ -384,7 +400,11 @@ function eventRow(v) {
     el("strong", "mono", display(v.time, "time")),
     el("span", "sub", when(v.time).split(" · ")[0]),
   );
-  const children = [v.workflow ? el("span", "tile brand", icon("pulse")) : art(v.key), body, time];
+  const children = [
+    v.workflow ? el("span", "tile brand", icon("pulse")) : accountPhoto(v.key, v.name),
+    body,
+    time,
+  ];
   if (v.workflow) return link(repo + "/actions/workflows/daily-upload.yml", "event", ...children);
   if (!v.status) return el("div", "event", ...children);
   return button("event", () => detail(v), ...children);
@@ -458,9 +478,14 @@ function table(videos, full) {
   table.append(el("thead", "", el("tr", "", ...labels.map((l) => el("th", "", l)))), body);
   for (const v of videos) {
     const td = (cls, ...children) => el("td", cls, ...children);
-    const title = button("title", () => detail(v), art(v.key, true), el("span", "", v.title));
+    const title = button(
+      "title",
+      () => detail(v),
+      el("span", "tile brand", icon("play")),
+      el("span", "", v.title),
+    );
     title.title = v.title;
-    const account = el("div", "account-line", art(v.key), v.name);
+    const account = el("div", "account-line", accountPhoto(v.key, v.name), v.name);
     const type = el("span", "kind", icon("film"), v.type);
     body.append(
       el(
@@ -502,7 +527,7 @@ function detail(v) {
   const facts = el(
     "dl",
     "",
-    info(singular, v.name),
+    info(singular, el("span", "account-line", accountPhoto(v.key, v.name), v.name)),
     info("Video ID", el("code", "", v.id || "—")),
     info("Format", v.type),
   );
@@ -675,7 +700,7 @@ function accounts(d) {
     const name = el(
       "div",
       "identity",
-      art(a.key),
+      avatar(a),
       el("div", "", el("h2", "", a.name), el("span", "sub", a.handle || singular)),
       badge(tone(a.state), a.state),
     );
@@ -846,7 +871,7 @@ function health(d) {
         el(
           "div",
           "comment",
-          art(ev.slot),
+          accountPhoto(ev.slot, ev.page_name),
           el(
             "div",
             "",

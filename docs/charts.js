@@ -1,4 +1,5 @@
 import { el, svg, empty, display, fmt, select, zone } from "./ui.js";
+import { avatar } from "./photos.js";
 import { site } from "./platform.js";
 
 const yt = site.platform === "youtube";
@@ -151,7 +152,7 @@ export function distribution(data) {
         el(
           "div",
           "row",
-          el("strong", "", a.name),
+          el("span", "account-line", avatar(a), el("strong", "", a.name)),
           el("span", "mono", fmt(a.uploaded), " / ", fmt(a.scheduled)),
         ),
         track,

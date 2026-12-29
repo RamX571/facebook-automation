@@ -1,3 +1,5 @@
+import { avatar } from "./photos.js";
+
 "use strict";
 
 (() => {
@@ -208,11 +210,11 @@
       .trim();
   }
 
-  function getInitials(name) {
-    const clean = (name || "?").trim();
-    const parts = clean.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return clean.slice(0, 2).toUpperCase();
+  function pageLogo(page, container = node("div")) {
+    container.className = "page-monogram";
+    container.setAttribute("aria-hidden", "true");
+    container.replaceChildren(avatar({ id: page.page_id, name: page.name }));
+    return container;
   }
 
   function slotClass(slot) {
@@ -916,8 +918,7 @@
       btn.type = "button";
       btn.addEventListener("click", () => openDrawer(p.slot));
 
-      const mono = node("div", `page-monogram ${slotClass(p.slot)}`, getInitials(p.name));
-      mono.setAttribute("aria-hidden", "true");
+      const mono = pageLogo(p);
 
       const main = node("div", "list-row-main");
       main.append(node("p", "list-row-title", p.name));
@@ -988,8 +989,7 @@
 
       const head = node("div", "page-card-head");
       const idWrap = node("div", "page-identity");
-      const mono = node("div", `page-monogram ${slotClass(p.slot)}`, getInitials(p.name));
-      mono.setAttribute("aria-hidden", "true");
+      const mono = pageLogo(p);
       const tg = node("div", "page-title-group");
       tg.append(
         node("h2", "page-card-name", p.name),
@@ -1261,8 +1261,7 @@
   function populateDrawer(slot) {
     const p = state.pages.find((x) => x.slot === slot);
     if (!p) return;
-    el.drawerMonogram.className = `page-monogram ${slotClass(p.slot)}`;
-    el.drawerMonogram.textContent = getInitials(p.name);
+    pageLogo(p, el.drawerMonogram);
     el.drawerTitle.textContent = p.name;
     el.drawerSub.textContent = p.username ? `@${p.username} · ${p.category || p.slot}` : p.category || p.slot;
 
