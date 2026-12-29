@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T07:02:04Z",
+  "generated_at": "2026-12-29T19:55:48Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -75,63 +75,15 @@
     }
   ],
   "queue_summary": {
-    "total_logged": 114,
+    "total_logged": 118,
     "upcoming_count": 64,
-    "published_logged_count": 50,
-    "thumbnail_uploaded_count": 114,
+    "published_logged_count": 54,
+    "thumbnail_uploaded_count": 118,
     "by_type": {
-      "reel": 114
+      "reel": 118
     }
   },
   "queue": [
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Can You Split the Uprights at 100% PERFECT LOCK? 🏈⚡ 99% Miss!",
-      "label": "video_15",
-      "video_type": "reel",
-      "fb_video_id": "4168357313472213",
-      "scheduled_publish_time": 1798547400,
-      "scheduled_time_local": "2026-12-29T18:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "Only 1% Can Track the Solar Flare Through 11 Aurora Crystals!",
-      "label": "video_31",
-      "video_type": "reel",
-      "fb_video_id": "1170422559175415",
-      "scheduled_publish_time": 1798549200,
-      "scheduled_time_local": "2026-12-29T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "Aluminium Foil Mein Garam Paratha = 40X Metal? 😱 (NIH Study)",
-      "label": "Video 15 - Aluminium_Foil_40x_Metal_Leaching",
-      "video_type": "reel",
-      "fb_video_id": "4664329087120611",
-      "scheduled_publish_time": 1798549200,
-      "scheduled_time_local": "2026-12-29T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Willy Wonka Wasn't Testing for Greed… He Was Testing for Loneliness",
-      "label": "video_15",
-      "video_type": "reel",
-      "fb_video_id": "1723052902586692",
-      "scheduled_publish_time": 1798561800,
-      "scheduled_time_local": "2026-12-29T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page1",
       "page_name": "BlinkShift",
@@ -745,6 +697,18 @@
       "is_future": true
     },
     {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "Why the First Person to Cross the Brooklyn Bridge Carried a Live Rooster",
+      "label": "video_31",
+      "video_type": "reel",
+      "fb_video_id": "2194544891452624",
+      "scheduled_publish_time": 1799253000,
+      "scheduled_time_local": "2027-01-06T22:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page1",
       "page_name": "BlinkShift",
       "title": "Can You Track the Lime Core Through 9 Rose-Quartz Prisms?",
@@ -765,6 +729,18 @@
       "fb_video_id": "2347846932751037",
       "scheduled_publish_time": 1799280000,
       "scheduled_time_local": "2027-01-07T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "Why the U.S. Navy Wanted to Paint the Golden Gate Bridge in Black and Yellow Stripes",
+      "label": "video_32",
+      "video_type": "reel",
+      "fb_video_id": "1871117740576157",
+      "scheduled_publish_time": 1799281800,
+      "scheduled_time_local": "2027-01-07T06:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": true
     },
@@ -793,6 +769,18 @@
       "is_future": true
     },
     {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Can You Track the Magenta Pulse Through All 9 Silver Pendulum Orbs?",
+      "label": "video_50",
+      "video_type": "reel",
+      "fb_video_id": "1058466883970140",
+      "scheduled_publish_time": 1799364600,
+      "scheduled_time_local": "2027-01-08T05:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
       "slot": "page3",
       "page_name": "PauseLock USA",
       "title": "Only 1% Can Lock This Iconic American Lighthouse at 100%",
@@ -813,6 +801,18 @@
       "fb_video_id": "3733628646802401",
       "scheduled_publish_time": 1799411400,
       "scheduled_time_local": "2027-01-08T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Which Cobalt Compass Hides the Glowing Coral Core After the Shuffle?",
+      "label": "video_51",
+      "video_type": "reel",
+      "fb_video_id": "2280376899520595",
+      "scheduled_publish_time": 1799413200,
+      "scheduled_time_local": "2027-01-08T18:30:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": true
     },
@@ -851,6 +851,54 @@
       "scheduled_time_local": "2027-01-10T05:30:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": true
+    },
+    {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "Willy Wonka Wasn't Testing for Greed… He Was Testing for Loneliness",
+      "label": "video_15",
+      "video_type": "reel",
+      "fb_video_id": "1723052902586692",
+      "scheduled_publish_time": 1798561800,
+      "scheduled_time_local": "2026-12-29T22:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "Only 1% Can Track the Solar Flare Through 11 Aurora Crystals!",
+      "label": "video_31",
+      "video_type": "reel",
+      "fb_video_id": "1170422559175415",
+      "scheduled_publish_time": 1798549200,
+      "scheduled_time_local": "2026-12-29T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page5",
+      "page_name": "Que Doc",
+      "title": "Aluminium Foil Mein Garam Paratha = 40X Metal? 😱 (NIH Study)",
+      "label": "Video 15 - Aluminium_Foil_40x_Metal_Leaching",
+      "video_type": "reel",
+      "fb_video_id": "4664329087120611",
+      "scheduled_publish_time": 1798549200,
+      "scheduled_time_local": "2026-12-29T18:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Split the Uprights at 100% PERFECT LOCK? 🏈⚡ 99% Miss!",
+      "label": "video_15",
+      "video_type": "reel",
+      "fb_video_id": "4168357313472213",
+      "scheduled_publish_time": 1798547400,
+      "scheduled_time_local": "2026-12-29T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
     },
     {
       "slot": "page2",
@@ -1163,71 +1211,23 @@
       "scheduled_time_local": "2026-12-26T05:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "The Grinch Didn't Hate Christmas — He Just Hated Being Uninvited",
-      "label": "video_7",
-      "video_type": "reel",
-      "fb_video_id": "1033643903144046",
-      "scheduled_publish_time": 1798216200,
-      "scheduled_time_local": "2026-12-25T22:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "99% Lose the Turquoise Core at the Hourglass Pinch — Can You Beat COPPER HOURGLASS? ⏳💎",
-      "label": "video_23",
-      "video_type": "reel",
-      "fb_video_id": "1525129459498735",
-      "scheduled_publish_time": 1798203600,
-      "scheduled_time_local": "2026-12-25T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page5",
-      "page_name": "Que Doc",
-      "title": "1 Machhar Coil = 100 Cigarettes? 😱 Band Kamre Ka Shocking Sach!",
-      "label": "Video 11 - Machhar_Coil_100_Cigarettes",
-      "video_type": "reel",
-      "fb_video_id": "2002522310916831",
-      "scheduled_publish_time": 1798203600,
-      "scheduled_time_local": "2026-12-25T18:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Only 1% Can Lock This Classic American Fire Engine at 100%! 🚒⚡",
-      "label": "video_7",
-      "video_type": "reel",
-      "fb_video_id": "1711000663756508",
-      "scheduled_publish_time": 1798201800,
-      "scheduled_time_local": "2026-12-25T18:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 4,
-    "first_comments_total": 46,
+    "first_comments_total": 49,
     "by_page": {
       "page1": {
         "replies": 4,
-        "first_comments": 13
+        "first_comments": 14
       },
       "page2": {
         "replies": 0,
-        "first_comments": 12
+        "first_comments": 13
       },
       "page3": {
         "replies": 0,
-        "first_comments": 13
+        "first_comments": 14
       },
       "page5": {
         "replies": 0,
@@ -1239,6 +1239,27 @@
       }
     },
     "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page3",
+        "page_name": "PauseLock USA",
+        "at": "2026-12-29T16:48:00.135368+00:00",
+        "preview": "Be honest — is the kick GOOD at 100% or wide right? 🏈🔥 Drop your best screenshot below! 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page2",
+        "page_name": "FlipSide Frames",
+        "at": "2026-12-29T16:47:49.810513+00:00",
+        "preview": "Be honest—did you catch how lonely Wonka really was as a kid, or did it only hit you rewatching it as an adult? 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page1",
+        "page_name": "BlinkShift",
+        "at": "2026-12-29T16:47:32.748314+00:00",
+        "preview": "Be 100% honest — which Gem Number did you lock in BEFORE the reveal? 👇👀 Drop your guess (1–11) and tag a friend who thin"
+      },
       {
         "kind": "first_comment",
         "slot": "page3",
@@ -1392,27 +1413,6 @@
         "page_name": "PauseLock USA",
         "at": "2026-12-26T15:28:13.980330+00:00",
         "preview": "Be honest — how many tries did it take you to lock the Classic Yellow School Bus at 100%? 🚌👇 Drop your screenshot right"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page1",
-        "page_name": "BlinkShift",
-        "at": "2026-12-26T15:27:58.808451+00:00",
-        "preview": "Drop your guess (1–9) BEFORE the reveal! 👇🏮 Reply with \"FIRST TRY 🔥\" if you tracked the Ruby Flame all the way to the wi"
-      },
-      {
-        "kind": "reply",
-        "slot": "page1",
-        "page_name": "BlinkShift",
-        "at": "2026-12-26T08:55:45.828508+00:00",
-        "preview": "Ooh, bold pick! Were your eyes faster than the shuffle this time? ✨"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page3",
-        "page_name": "PauseLock USA",
-        "at": "2026-12-26T02:29:24.185658+00:00",
-        "preview": "Be honest — how many tries did it take you to lock the Heavy-Duty Yellow Bulldozer at 100%? 🚜👇 Drop your screenshot righ"
       }
     ]
   }

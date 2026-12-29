@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T07:01:58Z",
+  "generated_at": "2026-12-29T19:55:44Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
   "source": "meta_graph_api",
   "totals": {
     "configured_pages": 5,
-    "connected_pages": 5,
-    "followers_count": 45,
-    "likes_count": 45,
-    "videos_uploaded": 66,
-    "videos_scheduled": 72,
-    "next_post_at": "2026-12-29T12:30:00Z",
+    "connected_pages": 4,
+    "followers_count": 16,
+    "likes_count": 16,
+    "videos_uploaded": 70,
+    "videos_scheduled": 67,
+    "next_post_at": "2026-12-29T23:30:00Z",
     "next_post_page": {
-      "slot": "page3",
-      "name": "PauseLock USA"
+      "slot": "page1",
+      "name": "BlinkShift"
     }
   },
   "pages": [
@@ -30,9 +30,9 @@
       "page_url": "https://www.facebook.com/1559876567189510",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 29,
-      "videos_scheduled": 20,
-      "next_post_at": "2026-12-29T13:00:00Z",
+      "videos_uploaded": 30,
+      "videos_scheduled": 21,
+      "next_post_at": "2026-12-29T23:30:00Z",
       "schedule_times": [
         "05:00",
         "18:30"
@@ -51,9 +51,9 @@
       "page_url": "https://www.facebook.com/1401617123045294",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 12,
-      "videos_scheduled": 18,
-      "next_post_at": "2026-12-29T16:30:00Z",
+      "videos_uploaded": 13,
+      "videos_scheduled": 19,
+      "next_post_at": "2026-12-30T00:30:00Z",
       "schedule_times": [
         "06:00",
         "22:00"
@@ -72,9 +72,9 @@
       "page_url": "https://www.facebook.com/1434761316397045",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 13,
-      "videos_scheduled": 25,
-      "next_post_at": "2026-12-29T12:30:00Z",
+      "videos_uploaded": 14,
+      "videos_scheduled": 24,
+      "next_post_at": "2026-12-30T00:00:00Z",
       "schedule_times": [
         "05:30",
         "18:00"
@@ -87,21 +87,25 @@
       "name": "Elena",
       "page_id": "1498068426721790",
       "enabled": true,
-      "status": "ok",
+      "status": "error",
       "username": null,
-      "category": "Personal blog",
-      "page_url": "https://www.facebook.com/1498068426721790",
-      "followers_count": 28,
-      "likes_count": 28,
-      "videos_uploaded": 0,
-      "videos_scheduled": 5,
-      "next_post_at": "2026-12-29T15:00:00Z",
+      "category": null,
+      "page_url": "https://www.facebook.com/people/Elena/61596983800399/",
+      "followers_count": null,
+      "likes_count": null,
+      "videos_uploaded": null,
+      "videos_scheduled": null,
+      "next_post_at": null,
       "schedule_times": [
         "06:30",
         "20:30"
       ],
-      "error": null,
-      "field_errors": {}
+      "error": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
+      "field_errors": {
+        "profile": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
+        "videos": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
+        "scheduled_posts": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication."
+      }
     },
     {
       "slot": "page5",
@@ -112,11 +116,11 @@
       "username": "que.doc.x7e",
       "category": "Digital creator",
       "page_url": "https://www.facebook.com/1496423673554416",
-      "followers_count": 17,
-      "likes_count": 17,
-      "videos_uploaded": 12,
-      "videos_scheduled": 4,
-      "next_post_at": "2026-12-29T13:00:00Z",
+      "followers_count": 16,
+      "likes_count": 16,
+      "videos_uploaded": 13,
+      "videos_scheduled": 3,
+      "next_post_at": "2026-12-31T13:00:00Z",
       "schedule_times": [
         "18:30"
       ],
