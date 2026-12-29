@@ -1,597 +1,73 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-platform="facebook">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="color-scheme" content="dark" />
-  <meta name="theme-color" content="#060913" />
-  <title>Facebook Automation — Command Center</title>
-  <meta name="description" content="Live production dashboard for 5 automated Facebook Pages — followers, published &amp; scheduled Reels, trend charts, IST/EST publishing queue, and auto comment activity." />
-  <link rel="canonical" href="https://ramx571.github.io/facebook-automation/" />
-
-  <!-- Open Graph / Social Preview -->
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="Facebook Automation — Command Center" />
-  <meta property="og:description" content="Live status dashboard for automated Facebook Pages, Reel scheduling queue, growth trends, and comment engagement." />
-  <meta property="og:url" content="https://ramx571.github.io/facebook-automation/" />
-  <meta property="og:image" content="https://ramx571.github.io/facebook-automation/logo.png" />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Facebook Automation — Command Center" />
-  <meta name="twitter:description" content="Live status dashboard for automated Facebook Pages, Reel scheduling queue, and engagement." />
-  <meta name="twitter:image" content="https://ramx571.github.io/facebook-automation/logo.png" />
-
-  <link rel="icon" type="image/png" href="./logo.png" />
-  <link rel="apple-touch-icon" href="./logo.png" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="referrer" content="no-referrer">
+  <title>Facebook Automation Command Center</title>
+  <meta name="description" content="Monitor Facebook pages, video activity, upcoming releases and automation health.">
+  <link rel="canonical" href="https://ramx571.github.io/facebook-automation/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Facebook Automation Command Center">
+  <meta property="og:description" content="Monitor Facebook pages, video activity, upcoming releases and automation health.">
+  <meta property="og:url" content="https://ramx571.github.io/facebook-automation/">
+  <meta property="og:image" content="https://ramx571.github.io/facebook-automation/icon-512.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script>try { if (localStorage.getItem("automation.theme") === "light") document.documentElement.dataset.theme = "light" } catch {}</script>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter.woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to content</a>
-
-  <!-- Soft ambient light wells (no grid overlays, no particles) -->
-  <div class="ambient" aria-hidden="true">
-    <div class="ambient-orb ambient-orb-a"></div>
-    <div class="ambient-orb ambient-orb-b"></div>
-    <div class="ambient-orb ambient-orb-c"></div>
-  </div>
-
-  <div class="app-shell">
-    <!-- Floating Liquid-Glass Top Navigation -->
-    <header class="topbar glass-surface" role="banner">
-      <a class="brand" href="#overview" aria-label="Facebook Automation Command Center home">
-        <img class="brand-logo" src="./logo.png" alt="" width="34" height="34" />
-        <div class="brand-text">
-          <span class="brand-name brand-name-full">Facebook Automation</span>
-          <span class="brand-name brand-name-short" aria-hidden="true">FB Automation</span>
-          <span id="data-source-pill" class="brand-status">Loading live data…</span>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap top">
+      <details id="switcher">
+        <summary aria-label="Facebook Automation, switch dashboard">
+          <img src="icon.svg" alt="" width="34" height="34">
+          <span>Facebook <span>Automation</span></span><i data-icon="switch"></i>
+        </summary>
+        <div class="menu">
+          <a href="https://ramx571.github.io/facebook-automation/"><i data-icon="facebook"></i>Facebook Automation</a>
+          <a href="https://ramx571.github.io/youtube-automation/"><i data-icon="youtube"></i>YouTube Automation</a>
         </div>
-      </a>
-
-      <!-- Desktop segmented navigation -->
-      <nav class="nav-pills" role="tablist" aria-label="Primary dashboard views">
-        <button id="nav-overview" class="nav-pill is-active" type="button" role="tab" aria-selected="true" data-view="overview">Overview</button>
-        <button id="nav-pages" class="nav-pill" type="button" role="tab" aria-selected="false" data-view="pages">Pages</button>
-        <button id="nav-queue" class="nav-pill" type="button" role="tab" aria-selected="false" data-view="queue">Queue</button>
-        <button id="nav-activity" class="nav-pill" type="button" role="tab" aria-selected="false" data-view="activity">Activity</button>
+      </details>
+      <nav aria-label="Main">
+        <a href="#overview"><i data-icon="grid"></i>Overview</a>
+        <a href="#videos"><i data-icon="video"></i>Videos</a>
+        <a href="#schedule"><i data-icon="calendar"></i>Schedule</a>
+        <a href="#accounts"><i data-icon="users"></i>Pages</a>
+        <a href="#health"><i data-icon="pulse"></i>Health</a>
       </nav>
-
-      <div class="topbar-actions">
-        <label class="sr-only" for="tz-select">Display timezone</label>
-        <select id="tz-select" class="tz-select" aria-label="Display timezone" title="Switch display timezone">
-          <option value="Asia/Kolkata">IST</option>
-          <option value="America/New_York">EST</option>
-          <option value="local">Local</option>
-        </select>
-
-        <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh dashboard data" title="Refresh data (R)">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-            <polyline points="21 3 21 9 15 9" />
-          </svg>
-        </button>
-
-        <button id="auth-btn" class="btn btn-glass btn-sm topbar-auth-btn" type="button" aria-label="Connect GitHub token">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-            <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
-          </svg>
-          <span id="auth-btn-label" class="btn-label-desktop">Connect</span>
-        </button>
+      <div class="actions">
+        <button id="theme" class="plain" aria-label="Toggle theme"></button>
+        <a href="controls.html" class="control" aria-label="Open GitHub controls" title="GitHub controls"><i data-icon="sliders"></i><span>Controls</span></a>
       </div>
-    </header>
-
-    <main class="main" id="main-content" tabindex="-1">
-      <!-- Status / Error Banner -->
-      <section id="status-banner" class="banner glass-surface hidden" role="alert" aria-live="assertive">
-        <div class="banner-body">
-          <strong id="banner-title" class="banner-title"></strong>
-          <p id="banner-message" class="banner-message"></p>
-        </div>
-        <div class="banner-actions">
-          <a
-            id="banner-link"
-            class="btn btn-glass btn-sm hidden"
-            href="https://github.com/RamX571/facebook-automation/actions"
-            target="_blank"
-            rel="noopener noreferrer"
-          >Open Actions</a>
-          <button id="banner-retry-btn" class="btn btn-primary btn-sm hidden" type="button">Retry</button>
-          <button id="banner-dismiss-btn" class="icon-btn icon-btn-sm" type="button" aria-label="Dismiss notice">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           VIEW 1: OVERVIEW
-           ================================================================ -->
-      <section id="view-overview" class="view-section" role="tabpanel" aria-labelledby="nav-overview">
-        <div class="section-hero">
-          <div>
-            <h1 class="page-title">Command Center</h1>
-            <p id="last-updated" class="page-subtitle">Syncing latest metrics from GitHub Pages…</p>
-          </div>
-          <div class="hero-actions">
-            <button id="export-csv-btn" class="btn btn-glass btn-sm" type="button">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Export CSV</span>
-            </button>
-            <button id="copy-json-btn" class="btn btn-glass btn-sm" type="button">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-              <span>Copy JSON</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Primary KPI Row -->
-        <div class="totals-grid" aria-label="Portfolio totals">
-          <article class="kpi-card glass-surface">
-            <div class="kpi-head">
-              <span class="kpi-label">Connected Pages</span>
-              <span id="kpi-pages-delta" class="delta-badge is-neutral">—</span>
-            </div>
-            <strong id="total-pages" class="kpi-value">—</strong>
-            <span id="total-pages-sub" class="kpi-meta">From config/pages.json</span>
-          </article>
-
-          <article class="kpi-card glass-surface">
-            <div class="kpi-head">
-              <span class="kpi-label">Followers</span>
-              <span id="kpi-followers-delta" class="delta-badge is-neutral">—</span>
-            </div>
-            <strong id="total-followers" class="kpi-value">—</strong>
-            <span id="total-likes-sub" class="kpi-meta">Page likes: —</span>
-          </article>
-
-          <article class="kpi-card glass-surface">
-            <div class="kpi-head">
-              <span class="kpi-label">Videos Published</span>
-              <span id="kpi-uploaded-delta" class="delta-badge is-neutral">—</span>
-            </div>
-            <strong id="total-uploaded" class="kpi-value">—</strong>
-            <span id="total-uploaded-sub" class="kpi-meta">Verified on Facebook</span>
-          </article>
-
-          <article class="kpi-card glass-surface">
-            <div class="kpi-head">
-              <span class="kpi-label">Scheduled Queue</span>
-              <span id="kpi-scheduled-delta" class="delta-badge is-neutral">—</span>
-            </div>
-            <strong id="total-scheduled" class="kpi-value">—</strong>
-            <span id="total-next-post" class="kpi-meta">Next post: —</span>
-          </article>
-        </div>
-
-        <!-- Secondary Automation Health Bar -->
-        <div class="health-strip glass-surface" aria-label="Automation pipeline health">
-          <div class="health-item">
-            <span class="health-dot is-ok" aria-hidden="true"></span>
-            <span class="health-label">Logged Reels</span>
-            <strong id="health-logged" class="health-val">—</strong>
-          </div>
-          <div class="health-divider" aria-hidden="true"></div>
-          <div class="health-item">
-            <span class="health-dot is-ok" aria-hidden="true"></span>
-            <span class="health-label">Custom Covers</span>
-            <strong id="health-covers" class="health-val">—</strong>
-          </div>
-          <div class="health-divider" aria-hidden="true"></div>
-          <div class="health-item">
-            <span class="health-dot is-info" aria-hidden="true"></span>
-            <span class="health-label">First Comments</span>
-            <strong id="health-first-comments" class="health-val">—</strong>
-          </div>
-          <div class="health-divider" aria-hidden="true"></div>
-          <div class="health-item">
-            <span class="health-dot is-info" aria-hidden="true"></span>
-            <span class="health-label">Auto Replies</span>
-            <strong id="health-replies" class="health-val">—</strong>
-          </div>
-        </div>
-
-        <!-- Trend Chart Card -->
-        <article class="panel glass-surface chart-panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Pipeline &amp; Growth Trends</h2>
-              <p id="chart-subtitle" class="panel-subtitle">Real snapshots recorded every 6 hours</p>
-            </div>
-            <div class="segmented" role="group" aria-label="Chart metric selector">
-              <button id="chart-tab-pipeline" class="seg-btn is-active" type="button" data-chart="pipeline">Pipeline</button>
-              <button id="chart-tab-audience" class="seg-btn" type="button" data-chart="audience">Followers</button>
-              <button id="chart-tab-share" class="seg-btn" type="button" data-chart="share">By Page</button>
-            </div>
-          </div>
-
-          <div id="chart-container" class="chart-stage" aria-live="polite">
-            <div class="skeleton-block"></div>
-          </div>
-          <div id="chart-legend" class="chart-legend"></div>
-        </article>
-
-        <!-- Two-Column Operational Split -->
-        <div class="overview-split">
-          <article class="panel glass-surface">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Up Next</h2>
-                <p id="upnext-subtitle" class="panel-subtitle">Earliest scheduled Reels across all Pages</p>
-              </div>
-              <button id="goto-queue-btn" class="link-btn" type="button">View all →</button>
-            </div>
-            <div id="upnext-list" class="flat-list">
-              <div class="skeleton-row"></div>
-              <div class="skeleton-row"></div>
-              <div class="skeleton-row"></div>
-            </div>
-          </article>
-
-          <article class="panel glass-surface">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Page Portfolio</h2>
-                <p class="panel-subtitle">Click any Page to inspect slots &amp; queue</p>
-              </div>
-              <button id="goto-pages-btn" class="link-btn" type="button">Manage →</button>
-            </div>
-            <div id="portfolio-list" class="flat-list">
-              <div class="skeleton-row"></div>
-              <div class="skeleton-row"></div>
-              <div class="skeleton-row"></div>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           VIEW 2: PAGES
-           ================================================================ -->
-      <section id="view-pages" class="view-section hidden" role="tabpanel" aria-labelledby="nav-pages">
-        <div class="section-hero">
-          <div>
-            <h1 class="page-title">Connected Pages</h1>
-            <p id="pages-count-note" class="page-subtitle">Filter, sort, and inspect every automated Facebook Page</p>
-          </div>
-        </div>
-
-        <div class="toolbar glass-surface">
-          <div class="search-wrap">
-            <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input id="pages-search" class="toolbar-input" type="search" placeholder="Search Page name, @handle, category, or ID… (/)" autocomplete="off" />
-          </div>
-
-          <div class="filter-chips" role="group" aria-label="Filter Pages by status">
-            <button class="chip is-active" type="button" data-page-filter="all">All</button>
-            <button class="chip" type="button" data-page-filter="active">Active</button>
-            <button class="chip" type="button" data-page-filter="no_queue">No Queue</button>
-            <button class="chip" type="button" data-page-filter="attention">Attention</button>
-          </div>
-
-          <label class="sr-only" for="pages-sort">Sort Pages</label>
-          <select id="pages-sort" class="toolbar-select" aria-label="Sort Pages">
-            <option value="slot">Sort: Default order</option>
-            <option value="followers_desc">Sort: Followers (high)</option>
-            <option value="scheduled_desc">Sort: Scheduled (high)</option>
-            <option value="uploaded_desc">Sort: Published (high)</option>
-            <option value="next_asc">Sort: Next post (soonest)</option>
-          </select>
-        </div>
-
-        <div id="pages-grid" class="pages-grid"></div>
-      </section>
-
-      <!-- ================================================================
-           VIEW 3: QUEUE
-           ================================================================ -->
-      <section id="view-queue" class="view-section hidden" role="tabpanel" aria-labelledby="nav-queue">
-        <div class="section-hero">
-          <div>
-            <h1 class="page-title">Publishing Queue</h1>
-            <p id="queue-subtitle" class="page-subtitle">Day-by-day Reel timeline grouped in your chosen timezone</p>
-          </div>
-          <div class="hero-actions">
-            <button id="queue-export-btn" class="btn btn-glass btn-sm" type="button">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Export CSV</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="toolbar glass-surface">
-          <div class="search-wrap">
-            <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input id="queue-search" class="toolbar-input" type="search" placeholder="Search Reel title, video label, or Page… (/)" autocomplete="off" />
-          </div>
-
-          <div class="segmented" role="group" aria-label="Queue scope">
-            <button class="seg-btn is-active" type="button" data-queue-scope="upcoming">Upcoming</button>
-            <button class="seg-btn" type="button" data-queue-scope="past">Recent</button>
-            <button class="seg-btn" type="button" data-queue-scope="all">All</button>
-          </div>
-
-          <label class="sr-only" for="queue-page-filter">Filter by Page</label>
-          <select id="queue-page-filter" class="toolbar-select" aria-label="Filter queue by Page">
-            <option value="all">All Pages</option>
-          </select>
-        </div>
-
-        <div id="queue-container" class="queue-container"></div>
-        <div id="queue-more-wrap" class="load-more-wrap hidden">
-          <button id="queue-more-btn" class="btn btn-glass" type="button">Show more Reels</button>
-        </div>
-      </section>
-
-      <!-- ================================================================
-           VIEW 4: ACTIVITY
-           ================================================================ -->
-      <section id="view-activity" class="view-section hidden" role="tabpanel" aria-labelledby="nav-activity">
-        <div class="section-hero">
-          <div>
-            <h1 class="page-title">Automation Activity</h1>
-            <p class="page-subtitle">Comment replies, pinned first comments, and GitHub Actions workflows</p>
-          </div>
-          <div class="hero-actions">
-            <a class="btn btn-glass btn-sm" href="https://github.com/RamX571/facebook-automation/actions" target="_blank" rel="noopener noreferrer">Open Actions ↗</a>
-          </div>
-        </div>
-
-        <div class="totals-grid" aria-label="Engagement totals">
-          <article class="kpi-card glass-surface">
-            <span class="kpi-label">Auto Replies Sent</span>
-            <strong id="act-replies-total" class="kpi-value">—</strong>
-            <span class="kpi-meta">Unique comment threads</span>
-          </article>
-          <article class="kpi-card glass-surface">
-            <span class="kpi-label">First Comments Posted</span>
-            <strong id="act-first-total" class="kpi-value">—</strong>
-            <span class="kpi-meta">Engagement hooks on Reels</span>
-          </article>
-          <article class="kpi-card glass-surface">
-            <span class="kpi-label">Reply Agent Cadence</span>
-            <strong class="kpi-value">15m</strong>
-            <span class="kpi-meta">GitHub Actions free cron</span>
-          </article>
-          <article class="kpi-card glass-surface">
-            <span class="kpi-label">Graph API Version</span>
-            <strong id="act-api-version" class="kpi-value">v27.0</strong>
-            <span class="kpi-meta">Read-only stats every 6h</span>
-          </article>
-        </div>
-
-        <div class="overview-split">
-          <article class="panel glass-surface">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Engagement by Page</h2>
-                <p class="panel-subtitle">Automated replies and first comments per Page</p>
-              </div>
-            </div>
-            <div id="engagement-bars" class="flat-list"></div>
-          </article>
-
-          <article class="panel glass-surface">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Live Pipelines</h2>
-                <p class="panel-subtitle">Autonomous workflows in GitHub Actions</p>
-              </div>
-            </div>
-            <div class="flat-list">
-              <a class="workflow-row" href="https://github.com/RamX571/facebook-automation/actions/workflows/schedule_videos.yml" target="_blank" rel="noopener noreferrer">
-                <div>
-                  <strong>Schedule Facebook Videos</strong>
-                  <span>Twice daily · 08:00 &amp; 20:00 IST</span>
-                </div>
-                <span class="status-badge status-ok">Active ↗</span>
-              </a>
-              <a class="workflow-row" href="https://github.com/RamX571/facebook-automation/actions/workflows/comment_reply.yml" target="_blank" rel="noopener noreferrer">
-                <div>
-                  <strong>Auto Comment Reply Agent</strong>
-                  <span>Every 15 minutes · English replies</span>
-                </div>
-                <span class="status-badge status-ok">Active ↗</span>
-              </a>
-              <a class="workflow-row" href="https://github.com/RamX571/facebook-automation/actions/workflows/collect_stats.yml" target="_blank" rel="noopener noreferrer">
-                <div>
-                  <strong>Collect Page Stats</strong>
-                  <span>Every 6 hours · Read-only sync</span>
-                </div>
-                <span class="status-badge status-ok">Active ↗</span>
-              </a>
-              <a class="workflow-row" href="https://github.com/RamX571/facebook-automation/actions/workflows/inspect_reels.yml" target="_blank" rel="noopener noreferrer">
-                <div>
-                  <strong>Inspect Reels</strong>
-                  <span>On-demand · Reel diagnostics</span>
-                </div>
-                <span class="status-badge status-neutral">Manual ↗</span>
-              </a>
-            </div>
-          </article>
-        </div>
-
-        <article class="panel glass-surface">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Recent Bot Activity</h2>
-              <p class="panel-subtitle">Latest sanitized replies &amp; first comments posted by automation</p>
-            </div>
-            <div class="segmented" role="group" aria-label="Filter activity type">
-              <button class="seg-btn is-active" type="button" data-activity-filter="all">All</button>
-              <button class="seg-btn" type="button" data-activity-filter="reply">Replies</button>
-              <button class="seg-btn" type="button" data-activity-filter="first_comment">First Comments</button>
-            </div>
-          </div>
-          <div id="activity-list" class="flat-list"></div>
-        </article>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <p>
-        Facebook Automation Command Center · Read-only public telemetry · Meta Graph API <span id="footer-api">v27.0</span> ·
-        <a class="inline-link" href="https://github.com/RamX571/facebook-automation" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a class="inline-link" href="https://github.com/RamX571/facebook-automation/actions" target="_blank" rel="noopener noreferrer">Actions</a>
-      </p>
-    </footer>
-  </div>
-
-  <!-- Mobile Bottom Glass Tab Bar -->
-  <nav class="mobile-dock glass-surface" aria-label="Mobile navigation">
-    <button class="dock-btn is-active" type="button" data-view="overview" aria-current="page">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-        <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      </svg>
-      <span>Overview</span>
-    </button>
-    <button class="dock-btn" type="button" data-view="pages">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-      </svg>
-      <span>Pages</span>
-    </button>
-    <button class="dock-btn" type="button" data-view="queue">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-        <line x1="16" y1="2" x2="16" y2="6" />
-        <line x1="8" y1="2" x2="8" y2="6" />
-        <line x1="3" y1="10" x2="21" y2="10" />
-      </svg>
-      <span>Queue</span>
-    </button>
-    <button class="dock-btn" type="button" data-view="activity">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-      </svg>
-      <span>Activity</span>
-    </button>
-  </nav>
-
-  <!-- Page Detail Drawer / Sheet -->
-  <div id="page-drawer" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-    <div class="drawer-panel glass-surface">
-      <div class="drawer-header">
-        <div class="page-identity">
-          <div id="drawer-monogram" class="page-monogram" aria-hidden="true">—</div>
-          <div class="page-title-group">
-            <h2 id="drawer-title" class="drawer-title">Page</h2>
-            <p id="drawer-sub" class="page-card-sub">—</p>
-          </div>
-        </div>
-        <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="Close page details">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      </div>
-      <div id="drawer-body" class="drawer-body"></div>
     </div>
-  </div>
-
-  <!-- Optional GitHub Token Modal (for private mode / uncached API refresh) -->
-  <div id="signin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card glass-surface">
-      <div class="modal-header">
-        <h2 id="modal-title" class="modal-title">GitHub API Connection</h2>
-        <button id="modal-close-btn" class="icon-btn" type="button" aria-label="Close dialog">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    <div class="heading">
+      <div>
+        <div class="line"><h1>Command Center</h1><span id="source" role="status"></span></div>
+        <div id="updated" class="sub"></div>
       </div>
-
-      <p class="modal-text">
-        This dashboard already loads <strong>live public data automatically</strong>. Optionally connect a fine-grained GitHub token
-        (<strong>Contents: Read-only</strong>) to bypass Pages CDN caching or keep working if the repository is made private.
-        <a
-          class="inline-link"
-          href="https://github.com/settings/personal-access-tokens/new"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Create token →</a>
-      </p>
-
-      <div id="modal-signedin-box" class="signedin-box hidden">
-        <div class="signedin-user">
-          <img id="user-avatar" class="user-avatar hidden" alt="" width="28" height="28" />
-          <div>
-            <strong id="user-login">@user</strong>
-            <span>Connected via api.github.com</span>
-          </div>
-        </div>
-        <button id="modal-signout-btn" class="btn btn-glass btn-sm" type="button">Disconnect</button>
+      <div class="tools">
+        <button id="zone" class="control" title="Switch between IST and device time"><i data-icon="globe"></i><span>IST</span></button>
+        <button id="refresh" class="control primary" aria-label="Refresh data"><i data-icon="refresh"></i><span>Refresh</span></button>
       </div>
-
-      <form id="signin-form" novalidate>
-        <label class="field-label" for="token-input">GitHub Personal Access Token</label>
-        <div class="input-group">
-          <input
-            id="token-input"
-            class="text-input"
-            type="password"
-            name="token"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="github_pat_..."
-            required
-          />
-          <button id="toggle-token-btn" class="icon-btn input-toggle" type="button" aria-label="Show token">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </button>
-        </div>
-
-        <label class="checkbox-row">
-          <input id="remember-checkbox" type="checkbox" />
-          <span>Remember token in this browser (otherwise cleared when tab closes)</span>
-        </label>
-
-        <p id="modal-error" class="field-error hidden" role="alert"></p>
-
-        <div class="modal-actions">
-          <button id="modal-cancel-btn" class="btn btn-glass" type="button">Close</button>
-          <button id="modal-submit-btn" class="btn btn-primary" type="submit">Connect</button>
-        </div>
-      </form>
-
-      <p class="modal-footnote">
-        Sent directly to <code>api.github.com</code> only. Facebook tokens are never exposed to this browser.
-      </p>
     </div>
-  </div>
-
-  <!-- Toast Notification Stack -->
-  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-
-  <script src="./app.js" defer></script>
+    <div id="notice" role="alert" hidden></div>
+    <div id="content" aria-busy="true">
+      <noscript>Enable JavaScript to view dashboard data.</noscript>
+      <div class="metrics skeleton" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
+      <div class="split skeleton" aria-hidden="true"><div></div><div></div></div>
+    </div>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title"></dialog>
 </body>
 </html>
