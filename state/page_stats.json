@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T22:24:54Z",
+  "generated_at": "2026-12-29T07:01:58Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
@@ -10,12 +10,12 @@
     "connected_pages": 5,
     "followers_count": 45,
     "likes_count": 45,
-    "videos_uploaded": 65,
-    "videos_scheduled": 73,
-    "next_post_at": "2026-12-28T23:30:00Z",
+    "videos_uploaded": 66,
+    "videos_scheduled": 72,
+    "next_post_at": "2026-12-29T12:30:00Z",
     "next_post_page": {
-      "slot": "page1",
-      "name": "BlinkShift"
+      "slot": "page3",
+      "name": "PauseLock USA"
     }
   },
   "pages": [
@@ -30,9 +30,9 @@
       "page_url": "https://www.facebook.com/1559876567189510",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 28,
-      "videos_scheduled": 21,
-      "next_post_at": "2026-12-28T23:30:00Z",
+      "videos_uploaded": 29,
+      "videos_scheduled": 20,
+      "next_post_at": "2026-12-29T13:00:00Z",
       "schedule_times": [
         "05:00",
         "18:30"
@@ -51,9 +51,9 @@
       "page_url": "https://www.facebook.com/1401617123045294",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 11,
-      "videos_scheduled": 19,
-      "next_post_at": "2026-12-29T00:30:00Z",
+      "videos_uploaded": 12,
+      "videos_scheduled": 18,
+      "next_post_at": "2026-12-29T16:30:00Z",
       "schedule_times": [
         "06:00",
         "22:00"
@@ -72,9 +72,9 @@
       "page_url": "https://www.facebook.com/1434761316397045",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 12,
-      "videos_scheduled": 24,
-      "next_post_at": "2026-12-29T00:00:00Z",
+      "videos_uploaded": 13,
+      "videos_scheduled": 25,
+      "next_post_at": "2026-12-29T12:30:00Z",
       "schedule_times": [
         "05:30",
         "18:00"
@@ -93,7 +93,7 @@
       "page_url": "https://www.facebook.com/1498068426721790",
       "followers_count": 28,
       "likes_count": 28,
-      "videos_uploaded": 2,
+      "videos_uploaded": 0,
       "videos_scheduled": 5,
       "next_post_at": "2026-12-29T15:00:00Z",
       "schedule_times": [

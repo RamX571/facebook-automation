@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T22:25:00Z",
+  "generated_at": "2026-12-29T07:02:04Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -75,51 +75,15 @@
     }
   ],
   "queue_summary": {
-    "total_logged": 112,
-    "upcoming_count": 65,
-    "published_logged_count": 47,
-    "thumbnail_uploaded_count": 112,
+    "total_logged": 114,
+    "upcoming_count": 64,
+    "published_logged_count": 50,
+    "thumbnail_uploaded_count": 114,
     "by_type": {
-      "reel": 112
+      "reel": 114
     }
   },
   "queue": [
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "MERCURY HELIX: Only 1% Track the Neon Bio-Orb Through the DNA Twist! 🧬💚 (10-Node Eye Test)",
-      "label": "video_30",
-      "video_type": "reel",
-      "fb_video_id": "1507079348205074",
-      "scheduled_publish_time": 1798500600,
-      "scheduled_time_local": "2026-12-29T05:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Can You Lock This Space Rocket at 100% Before Liftoff? 🚀⚡ 99% Fail!",
-      "label": "video_14",
-      "video_type": "reel",
-      "fb_video_id": "1183594517395854",
-      "scheduled_publish_time": 1798502400,
-      "scheduled_time_local": "2026-12-29T05:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "Squidward Was Never the Bad Guy (Growing Up Just Turned Us Into Him)",
-      "label": "video_14",
-      "video_type": "reel",
-      "fb_video_id": "1162858383275839",
-      "scheduled_publish_time": 1798504200,
-      "scheduled_time_local": "2026-12-29T06:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": true
-    },
     {
       "slot": "page3",
       "page_name": "PauseLock USA",
@@ -865,6 +829,66 @@
       "is_future": true
     },
     {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Line Up This Classic 1950s American Jukebox at 100%?",
+      "label": "video_37",
+      "video_type": "reel",
+      "fb_video_id": "1844272680182265",
+      "scheduled_publish_time": 1799497800,
+      "scheduled_time_local": "2027-01-09T18:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Pause Right When This 1940s American Steam Locomotive Locks at 100%",
+      "label": "video_38",
+      "video_type": "reel",
+      "fb_video_id": "2273228403223959",
+      "scheduled_publish_time": 1799539200,
+      "scheduled_time_local": "2027-01-10T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
+    {
+      "slot": "page2",
+      "page_name": "FlipSide Frames",
+      "title": "Squidward Was Never the Bad Guy (Growing Up Just Turned Us Into Him)",
+      "label": "video_14",
+      "video_type": "reel",
+      "fb_video_id": "1162858383275839",
+      "scheduled_publish_time": 1798504200,
+      "scheduled_time_local": "2026-12-29T06:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page3",
+      "page_name": "PauseLock USA",
+      "title": "Can You Lock This Space Rocket at 100% Before Liftoff? 🚀⚡ 99% Fail!",
+      "label": "video_14",
+      "video_type": "reel",
+      "fb_video_id": "1183594517395854",
+      "scheduled_publish_time": 1798502400,
+      "scheduled_time_local": "2026-12-29T05:30:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
+      "slot": "page1",
+      "page_name": "BlinkShift",
+      "title": "MERCURY HELIX: Only 1% Track the Neon Bio-Orb Through the DNA Twist! 🧬💚 (10-Node Eye Test)",
+      "label": "video_30",
+      "video_type": "reel",
+      "fb_video_id": "1507079348205074",
+      "scheduled_publish_time": 1798500600,
+      "scheduled_time_local": "2026-12-29T05:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": false
+    },
+    {
       "slot": "page2",
       "page_name": "FlipSide Frames",
       "title": "Sid From Toy Story Wasn't a Villain (He Was Just a Lonely Kid Nobody Noticed)",
@@ -1187,59 +1211,23 @@
       "scheduled_time_local": "2026-12-25T18:00:00+05:30",
       "thumbnail_status": "uploaded",
       "is_future": false
-    },
-    {
-      "slot": "page2",
-      "page_name": "FlipSide Frames",
-      "title": "The Last Day You Played Outside With Your Neighborhood Friends",
-      "label": "video_6",
-      "video_type": "reel",
-      "fb_video_id": "28824426067230502",
-      "scheduled_publish_time": 1798158600,
-      "scheduled_time_local": "2026-12-25T06:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page3",
-      "page_name": "PauseLock USA",
-      "title": "Only 1% Can Lock This Yellow Corvette Z06 at 100%! 🏎️⚡",
-      "label": "video_6",
-      "video_type": "reel",
-      "fb_video_id": "1914162923365072",
-      "scheduled_publish_time": 1798156800,
-      "scheduled_time_local": "2026-12-25T05:30:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
-    },
-    {
-      "slot": "page1",
-      "page_name": "BlinkShift",
-      "title": "99% Lose the Corona Sphere on the Final Orbit — Can You Beat SOLAR ECLIPSE? 🌑✨",
-      "label": "video_22",
-      "video_type": "reel",
-      "fb_video_id": "1685296163341931",
-      "scheduled_publish_time": 1798155000,
-      "scheduled_time_local": "2026-12-25T05:00:00+05:30",
-      "thumbnail_status": "uploaded",
-      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 4,
-    "first_comments_total": 43,
+    "first_comments_total": 46,
     "by_page": {
       "page1": {
         "replies": 4,
-        "first_comments": 12
+        "first_comments": 13
       },
       "page2": {
         "replies": 0,
-        "first_comments": 11
+        "first_comments": 12
       },
       "page3": {
         "replies": 0,
-        "first_comments": 12
+        "first_comments": 13
       },
       "page5": {
         "replies": 0,
@@ -1251,6 +1239,27 @@
       }
     },
     "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page3",
+        "page_name": "PauseLock USA",
+        "at": "2026-12-29T01:24:38.567393+00:00",
+        "preview": "Be honest — did you clear this rocket for liftoff at 100% on your first try? 🚀🔥 Drop your best screenshot below! 👇"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page2",
+        "page_name": "FlipSide Frames",
+        "at": "2026-12-29T01:24:26.534216+00:00",
+        "preview": "Be honest: the moment Squidward marched back up to that rude customer's door in \"Pizza Delivery\" just because SpongeBob"
+      },
+      {
+        "kind": "first_comment",
+        "slot": "page1",
+        "page_name": "BlinkShift",
+        "at": "2026-12-29T01:24:12.272360+00:00",
+        "preview": "BE HONEST 👇 Which node did you pick BEFORE the reveal—and did you actually track NODE #3 on your first try, or did the D"
+      },
       {
         "kind": "first_comment",
         "slot": "page5",
@@ -1404,27 +1413,6 @@
         "page_name": "PauseLock USA",
         "at": "2026-12-26T02:29:24.185658+00:00",
         "preview": "Be honest — how many tries did it take you to lock the Heavy-Duty Yellow Bulldozer at 100%? 🚜👇 Drop your screenshot righ"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page2",
-        "page_name": "FlipSide Frames",
-        "at": "2026-12-26T02:29:17.235456+00:00",
-        "preview": "Drop a ♟️ or name the parent, grandparent, or mentor who stood on the front line for you so you could cross the board. L"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page1",
-        "page_name": "BlinkShift",
-        "at": "2026-12-26T02:29:07.212902+00:00",
-        "preview": "Drop your guess (1–10) BEFORE the reveal! 👇🛡️ Reply with \"FIRST TRY 🔥\" if you tracked the Solar Spark all the way to the"
-      },
-      {
-        "kind": "first_comment",
-        "slot": "page5",
-        "page_name": "Que Doc",
-        "at": "2026-12-25T17:54:43.624159+00:00",
-        "preview": "Sach batana —"
       }
     ]
   }
