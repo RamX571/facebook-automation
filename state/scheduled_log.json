@@ -1710,6 +1710,66 @@
       "scheduled_time_local": "2027-01-10T05:30:00+05:30",
       "scheduled_at_utc": "2026-12-28T23:56:41.932928+00:00",
       "thumbnail_status": "uploaded"
+    },
+    {
+      "drive_file_id": "1KyCuHGMJSWJYs0CQHlCqXxMtWRtkTgSS",
+      "file_name": "final.mp4",
+      "subfolder_name": "video_50",
+      "page_slot": "page1",
+      "page_id": "1559876567189510",
+      "video_type": "reel",
+      "fb_video_id": "1058466883970140",
+      "title": "Can You Track the Magenta Pulse Through All 9 Silver Pendulum Orbs?",
+      "pinned_comment": "Did your eyes catch the late cross-arc swap, or did it slip right past you? Comment your pick (#1–#9) before watching the replay and follow @blinkshiftusa for tomorrow's challenge!",
+      "scheduled_publish_time": 1799364600,
+      "scheduled_time_local": "2027-01-08T05:00:00+05:30",
+      "scheduled_at_utc": "2026-12-29T09:56:28.538403+00:00",
+      "thumbnail_status": "uploaded"
+    },
+    {
+      "drive_file_id": "1DEVnEj-jrZ2GEWF6chCz-WHjyWF6LI_r",
+      "file_name": "final.mp4",
+      "subfolder_name": "video_51",
+      "page_slot": "page1",
+      "page_id": "1559876567189510",
+      "video_type": "reel",
+      "fb_video_id": "2280376899520595",
+      "title": "Which Cobalt Compass Hides the Glowing Coral Core After the Shuffle?",
+      "pinned_comment": "Did you follow the coral core all the way to the outer ring, or did the twin center dials throw you off? Drop your guess (#1–#10) below and follow @blinkshiftusa for daily visual puzzles!",
+      "scheduled_publish_time": 1799413200,
+      "scheduled_time_local": "2027-01-08T18:30:00+05:30",
+      "scheduled_at_utc": "2026-12-29T09:56:41.129485+00:00",
+      "thumbnail_status": "uploaded"
+    },
+    {
+      "drive_file_id": "1fr9vXARCpeCGuRd1wkv4lmbwGDcr1Yby",
+      "file_name": "final.mp4",
+      "subfolder_name": "video_31",
+      "page_slot": "page2",
+      "page_id": "1401617123045294",
+      "video_type": "reel",
+      "fb_video_id": "2194544891452624",
+      "title": "Why the First Person to Cross the Brooklyn Bridge Carried a Live Rooster",
+      "pinned_comment": "Did you know Emily Warren Roebling supervised the Brooklyn Bridge for over a decade before crossing it first with a live rooster? Drop your thoughts below.",
+      "scheduled_publish_time": 1799253000,
+      "scheduled_time_local": "2027-01-06T22:00:00+05:30",
+      "scheduled_at_utc": "2026-12-29T09:57:07.874574+00:00",
+      "thumbnail_status": "uploaded"
+    },
+    {
+      "drive_file_id": "1dHQM5GL9B47VFWaD2bRynX930sMuWQDV",
+      "file_name": "final.mp4",
+      "subfolder_name": "video_32",
+      "page_slot": "page2",
+      "page_id": "1401617123045294",
+      "video_type": "reel",
+      "fb_video_id": "1871117740576157",
+      "title": "Why the U.S. Navy Wanted to Paint the Golden Gate Bridge in Black and Yellow Stripes",
+      "pinned_comment": "Could you picture the Golden Gate Bridge painted in black and yellow caution stripes instead of International Orange? Let us know what you think.",
+      "scheduled_publish_time": 1799281800,
+      "scheduled_time_local": "2027-01-07T06:00:00+05:30",
+      "scheduled_at_utc": "2026-12-29T09:57:20.643568+00:00",
+      "thumbnail_status": "uploaded"
     }
   ]
 }
