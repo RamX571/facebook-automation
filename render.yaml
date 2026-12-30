@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: facebook-automation-mcp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./mcp_server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: GITHUB_REPOSITORY
+        value: RamX571/facebook-automation
+      - key: GITHUB_BRANCH
+        value: main
+      - key: MCP_AUTH_TOKEN
+        generateValue: true
+      - key: GITHUB_TOKEN
+        sync: false
