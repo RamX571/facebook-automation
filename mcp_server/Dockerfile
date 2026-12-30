@@ -15,7 +15,7 @@ COPY state ./state
 COPY scripts ./scripts
 COPY mcp_server ./mcp_server
 
-RUN useradd --create-home --shell /usr/sbin/nologin mcpuser && chown -R mcpuser:mcpuser /app
+RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mcpuser && chown -R mcpuser:mcpuser /app
 USER mcpuser
 
 EXPOSE 8080
