@@ -1,131 +1,63 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T19:55:44Z",
+  "generated_at": "2026-12-30T06:34:46Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
   "source": "meta_graph_api",
   "totals": {
-    "configured_pages": 5,
-    "connected_pages": 4,
-    "followers_count": 16,
-    "likes_count": 16,
-    "videos_uploaded": 70,
-    "videos_scheduled": 67,
-    "next_post_at": "2026-12-29T23:30:00Z",
-    "next_post_page": {
-      "slot": "page1",
-      "name": "BlinkShift"
-    }
+    "configured_pages": 0,
+    "connected_pages": 0,
+    "followers_count": null,
+    "likes_count": null,
+    "videos_uploaded": null,
+    "videos_scheduled": null,
+    "next_post_at": null,
+    "next_post_page": null
   },
-  "pages": [
+  "pages": [],
+  "discovery": {
+    "mode": "page_secrets",
+    "status": "not_configured",
+    "discovered_count": 0,
+    "removed_count": 5,
+    "error": null
+  },
+  "removed_pages": [
     {
       "slot": "page1",
       "name": "BlinkShift",
       "page_id": "1559876567189510",
-      "enabled": true,
-      "status": "ok",
-      "username": "blinkshiftusa",
-      "category": "Reel creator",
-      "page_url": "https://www.facebook.com/1559876567189510",
-      "followers_count": 0,
-      "likes_count": 0,
-      "videos_uploaded": 30,
-      "videos_scheduled": 21,
-      "next_post_at": "2026-12-29T23:30:00Z",
-      "schedule_times": [
-        "05:00",
-        "18:30"
-      ],
-      "error": null,
-      "field_errors": {}
+      "reason": "inaccessible_or_deleted",
+      "error": "HTTP 400 (code=190): This Page access token belongs to a Page that is not accessible."
     },
     {
       "slot": "page2",
       "name": "FlipSide Frames",
       "page_id": "1401617123045294",
-      "enabled": true,
-      "status": "ok",
-      "username": null,
-      "category": "Digital creator",
-      "page_url": "https://www.facebook.com/1401617123045294",
-      "followers_count": 0,
-      "likes_count": 0,
-      "videos_uploaded": 13,
-      "videos_scheduled": 19,
-      "next_post_at": "2026-12-30T00:30:00Z",
-      "schedule_times": [
-        "06:00",
-        "22:00"
-      ],
-      "error": null,
-      "field_errors": {}
+      "reason": "inaccessible_or_deleted",
+      "error": "HTTP 400 (code=190): This Page access token belongs to a Page that is not accessible."
     },
     {
       "slot": "page3",
       "name": "PauseLock USA",
       "page_id": "1434761316397045",
-      "enabled": true,
-      "status": "ok",
-      "username": "pauselockusa",
-      "category": "Gaming video creator",
-      "page_url": "https://www.facebook.com/1434761316397045",
-      "followers_count": 0,
-      "likes_count": 0,
-      "videos_uploaded": 14,
-      "videos_scheduled": 24,
-      "next_post_at": "2026-12-30T00:00:00Z",
-      "schedule_times": [
-        "05:30",
-        "18:00"
-      ],
-      "error": null,
-      "field_errors": {}
+      "reason": "inaccessible_or_deleted",
+      "error": "HTTP 400 (code=190): This Page access token belongs to a Page that is not accessible."
     },
     {
       "slot": "page4",
       "name": "Elena",
       "page_id": "1498068426721790",
-      "enabled": true,
-      "status": "error",
-      "username": null,
-      "category": null,
-      "page_url": "https://www.facebook.com/people/Elena/61596983800399/",
-      "followers_count": null,
-      "likes_count": null,
-      "videos_uploaded": null,
-      "videos_scheduled": null,
-      "next_post_at": null,
-      "schedule_times": [
-        "06:30",
-        "20:30"
-      ],
-      "error": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
-      "field_errors": {
-        "profile": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
-        "videos": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication.",
-        "scheduled_posts": "HTTP 400 (code=190): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication."
-      }
+      "reason": "inaccessible_or_deleted",
+      "error": "HTTP 400 (code=190, subcode=492): The user must be an administrator, editor, or moderator of the page in order to impersonate it. If the page business requires Two Factor Authentication, the user also needs to enable Two Factor Authentication."
     },
     {
       "slot": "page5",
       "name": "Que Doc",
       "page_id": "1496423673554416",
-      "enabled": true,
-      "status": "ok",
-      "username": "que.doc.x7e",
-      "category": "Digital creator",
-      "page_url": "https://www.facebook.com/1496423673554416",
-      "followers_count": 16,
-      "likes_count": 16,
-      "videos_uploaded": 13,
-      "videos_scheduled": 3,
-      "next_post_at": "2026-12-31T13:00:00Z",
-      "schedule_times": [
-        "18:30"
-      ],
-      "error": null,
-      "field_errors": {}
+      "reason": "inaccessible_or_deleted",
+      "error": "HTTP 400 (code=190): This Page access token belongs to a Page that is not accessible."
     }
   ]
 }
