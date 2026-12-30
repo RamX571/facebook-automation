@@ -37,6 +37,7 @@ jobs:
       META_APP_ID: ${{ secrets.META_APP_ID }}
       META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
       META_BUSINESS_ID: ${{ secrets.META_BUSINESS_ID }}
+      FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
       FB_PAGE_1_ID: ${{ secrets.FB_PAGE_1_ID }}
       FB_PAGE_1_TOKEN: ${{ secrets.FB_PAGE_1_TOKEN }}
       FB_PAGE_1_NAME: ${{ secrets.FB_PAGE_1_NAME }}
@@ -81,13 +82,20 @@ jobs:
           fi
           python scripts/scheduler.py "${ARGS[@]}"
 
-      - name: Commit updated scheduled_log.json
+      - name: Refresh dashboard feeds if state changed
         if: ${{ !cancelled() && (steps.run_scheduler.outcome == 'success' || steps.run_scheduler.outcome == 'failure') }}
         run: |
-          if ! git diff --quiet -- state/scheduled_log.json; then
+          if [ -n "$(git status --porcelain -- state/scheduled_log.json state/replied_comments.json state/page_stats.json state/stats_history.json)" ]; then
+            python scripts/build_dashboard_data.py
+          fi
+
+      - name: Commit updated state and dashboard data
+        if: ${{ !cancelled() && (steps.run_scheduler.outcome == 'success' || steps.run_scheduler.outcome == 'failure') }}
+        run: |
+          if [ -n "$(git status --porcelain -- state/scheduled_log.json state/replied_comments.json state/page_stats.json state/stats_history.json docs/data)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add state/scheduled_log.json
+            git add state/scheduled_log.json state/replied_comments.json state/page_stats.json state/stats_history.json docs/data
             git commit -m "chore(state): record scheduled Facebook videos [skip ci]"
             git push
           else

@@ -23,6 +23,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import page_cleanup  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "pages.json"
 DEFAULT_OUTPUT_PATH = REPO_ROOT / "state" / "page_stats.json"
@@ -146,28 +149,11 @@ def is_page_deleted_or_inaccessible(err: dict[str, Any] | None) -> bool:
     """Return True when Meta reports a Page was deleted, deactivated, or lost access."""
     if not err:
         return False
-    code = err.get("code")
-    subcode = err.get("subcode")
-    msg = str(err.get("message") or "").lower()
-
-    if code == 803:
-        return True
-    if code == 100 and (
-        subcode == 33
-        or "does not exist" in msg
-        or "cannot be loaded" in msg
-        or "has been deleted" in msg
-    ):
-        return True
-    if code == 190 and (
-        subcode == 492
-        or "not accessible" in msg
-        or "administrator, editor, or moderator" in msg
-        or "no longer available" in msg
-        or "has been deleted" in msg
-    ):
-        return True
-    return False
+    return page_cleanup.is_page_deleted_or_inaccessible(
+        code=err.get("code"),
+        subcode=err.get("subcode"),
+        message=str(err.get("message") or ""),
+    )
 
 
 def fetch_paginated(
@@ -661,6 +647,21 @@ def main(argv: list[str] | None = None) -> int:
         discovery=discovery,
     )
     write_json_atomic(args.output, payload)
+    if removed_pages and args.output.resolve() == DEFAULT_OUTPUT_PATH.resolve():
+        purged = page_cleanup.purge_deleted_pages_data(
+            removed_pages,
+            scheduled_log_path=page_cleanup.DEFAULT_SCHEDULED_LOG,
+            replied_log_path=page_cleanup.DEFAULT_REPLIED_LOG,
+            stats_history_path=page_cleanup.DEFAULT_STATS_HISTORY,
+            page_stats_path=None,  # Already written cleanly above
+        )
+        if any(purged.values()):
+            print(
+                f"[PURGED] scheduled={purged['scheduled_removed']}, "
+                f"replied={purged['replied_removed']}, "
+                f"first_comments={purged['first_comments_removed']}, "
+                f"history={purged['history_entries_removed']}"
+            )
     print(
         f"Wrote {args.output}: connected={payload['totals']['connected_pages']}/{payload['totals']['configured_pages']}, "
         f"removed={len(removed_pages)}, followers={payload['totals']['followers_count']}, "

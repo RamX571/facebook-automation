@@ -29,6 +29,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import page_cleanup  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "config" / "pages.json"
 DEFAULT_STATE_PATH = REPO_ROOT / "state" / "replied_comments.json"
@@ -345,20 +348,77 @@ def api_request(
         if resp.status_code >= 400 or (isinstance(body, dict) and "error" in body):
             err = body.get("error", {}) if isinstance(body, dict) else {}
             code = err.get("code")
+            subcode = err.get("error_subcode")
             msg = redact(str(err.get("message") or resp.text), secrets)
-            return None, code, f"HTTP {resp.status_code} (code={code}): {msg}"
+            sub_txt = f", subcode={subcode}" if subcode is not None else ""
+            return None, code, f"HTTP {resp.status_code} (code={code}{sub_txt}): {msg}"
         return body, None, None
     except Exception as exc:
         return None, None, redact(str(exc), secrets)
 
 
-def _stop_scope(code: int | None) -> str:
-    """Return 'global' for policy block (368), 'page' for token/role error (190), else ''."""
+def _stop_scope(code: int | None, subcode: int | None = None, message: str = "") -> str:
+    """Return 'global' (368), 'deleted' (page removed/inaccessible), 'page' (190), else ''."""
     if code == 368:
         return "global"
+    if page_cleanup.is_page_deleted_or_inaccessible(code, subcode, message):
+        return "deleted"
     if code == 190:
         return "page"
     return ""
+
+
+def _parse_subcode(err_text: str | None) -> int | None:
+    if not err_text:
+        return None
+    m = re.search(r"subcode=(\d+)", err_text)
+    return int(m.group(1)) if m else None
+
+
+def _purge_deleted_page_in_agent(
+    page: dict[str, Any],
+    state: dict[str, Any],
+    state_path: Path,
+    scheduled_entries: list[dict[str, Any]],
+    dry_run: bool,
+    reason: str,
+) -> None:
+    slot = str(page.get("slot") or "").strip()
+    page_name = str(page.get("name") or slot).strip()
+    page_id = os.environ.get(str(page.get("page_id_env") or ""), "").strip() or str(page.get("page_id") or "").strip()
+    print(f"  [DELETED-PAGE] {slot}: {page_name} — stopping comments/first-comments ({reason}).")
+    if dry_run:
+        return
+    slots = {slot} if slot else set()
+    page_ids = {page_id} if page_id else set()
+    rep_n, fc_n = page_cleanup.purge_pages_from_replied_log_data(state, slots, page_ids)
+    if rep_n or fc_n:
+        save_state(state_path, state)
+    # Remove from in-memory scheduled_entries too
+    scheduled_entries[:] = [
+        e
+        for e in scheduled_entries
+        if not (
+            isinstance(e, dict)
+            and (
+                (str(e.get("page_slot") or "").strip() in slots)
+                or (str(e.get("page_id") or "").strip() in page_ids)
+            )
+        )
+    ]
+    is_default_state = state_path == DEFAULT_STATE_PATH
+    counts = page_cleanup.purge_deleted_pages_data(
+        [{"slot": slot, "page_id": page_id}],
+        scheduled_log_path=SCHEDULED_LOG_PATH if is_default_state else None,
+        replied_log_path=None,  # Already updated & saved atomically from in-memory state
+        stats_history_path=page_cleanup.DEFAULT_STATS_HISTORY if is_default_state else None,
+        page_stats_path=page_cleanup.DEFAULT_PAGE_STATS if is_default_state else None,
+    )
+    print(
+        f"  [PURGED] {slot}: replied={rep_n}, first_comments={fc_n}, "
+        f"scheduled={counts['scheduled_removed']}, history={counts['history_entries_removed']}, "
+        f"page_stats={counts['page_stats_removed']}"
+    )
 
 
 def process_page(
@@ -407,9 +467,9 @@ def process_page(
     )
     if err:
         print(f"  [ERR] videos fetch failed: {err}")
-        scope = _stop_scope(code)
+        scope = _stop_scope(code, _parse_subcode(err), err)
         if scope:
-            return 0, 0, 1, scope
+            return 0, 0, (0 if scope == "deleted" else 1), scope
     else:
         for v in (videos or {}).get("data", []):
             if not v.get("published", True):
@@ -433,9 +493,9 @@ def process_page(
     )
     if err:
         print(f"  [ERR] published_posts fetch failed: {err}")
-        scope = _stop_scope(code)
+        scope = _stop_scope(code, _parse_subcode(err), err)
         if scope:
-            return 0, 0, 1, scope
+            return 0, 0, (0 if scope == "deleted" else 1), scope
     else:
         for pt in (posts or {}).get("data", []):
             pt_id = pt.get("id")
@@ -473,9 +533,9 @@ def process_page(
         )
         if err:
             print(f"  [WARN] comments fetch failed on {obj_kind} {obj_id}: {err}")
-            scope = _stop_scope(code)
+            scope = _stop_scope(code, _parse_subcode(err), err)
             if scope:
-                return replied, skipped, errors + 1, scope
+                return replied, skipped, (errors if scope == "deleted" else errors + 1), scope
             errors += 1
             continue
 
@@ -543,9 +603,9 @@ def process_page(
             if r_err:
                 print(f"  [ERR] reply failed on comment={cid}: {r_err}")
                 errors += 1
-                scope = _stop_scope(r_code)
+                scope = _stop_scope(r_code, _parse_subcode(r_err), r_err)
                 if scope:
-                    return replied, skipped, errors, scope
+                    return replied, skipped, (errors - 1 if scope == "deleted" else errors), scope
                 continue
 
             print(f"  [REPLIED] comment={cid} | \"{preview_in}\" -> \"{reply_text}\"")
@@ -612,10 +672,10 @@ def post_first_comments_for_page(
             secrets=all_secrets,
         )
         if err:
-            scope = _stop_scope(code)
+            scope = _stop_scope(code, _parse_subcode(err), err)
             if scope:
                 print(f"  [ERR] first-comment check failed on {slot} video={vid_id}: {err}")
-                return posted, errors + 1, scope
+                return posted, (errors if scope == "deleted" else errors + 1), scope
             continue
         if not (vid_info or {}).get("published", False):
             continue
@@ -644,9 +704,9 @@ def post_first_comments_for_page(
         if p_err:
             print(f"  [ERR] first comment failed on video={vid_id}: {p_err}")
             errors += 1
-            scope = _stop_scope(p_code)
+            scope = _stop_scope(p_code, _parse_subcode(p_err), p_err)
             if scope:
-                return posted, errors, scope
+                return posted, (errors - 1 if scope == "deleted" else errors), scope
             continue
 
         print(f"  [FIRST-COMMENT] video={vid_id} -> \"{comment_text[:70]}\"")
@@ -684,11 +744,24 @@ def main() -> int:
 
     all_secrets = [os.environ.get(p["token_env"], "").strip() for p in pages]
     all_secrets.append(os.environ.get("META_APP_SECRET", "").strip())
+    user_token = os.environ.get("FB_USER_TOKEN", "").strip()
+    if user_token:
+        all_secrets.append(user_token)
 
     import requests
 
     state = load_state(args.state)
     session = requests.Session()
+
+    live_page_ids: set[str] | None = None
+    if user_token:
+        live_page_ids, disc_err = page_cleanup.fetch_live_page_ids(
+            session, base, user_token, secrets=all_secrets
+        )
+        if disc_err:
+            print(f"[warn] /me/accounts check failed in comment agent (continuing with per-Page checks): {disc_err}")
+        else:
+            print(f"[DISCOVERY] /me/accounts ok: {len(live_page_ids or set())} live Page(s).")
 
     now_ist = datetime.now(timezone.utc).astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
     print(f"# Facebook Auto Comment Reply Agent ({now_ist})")
@@ -698,8 +771,47 @@ def main() -> int:
     total_skipped = 0
     total_first_comments = 0
     total_errors = 0
+    total_removed = 0
 
     for page in pages:
+        slot = str(page.get("slot") or "").strip()
+        page_id = os.environ.get(str(page.get("page_id_env") or ""), "").strip() or str(page.get("page_id") or "").strip()
+        token = os.environ.get(str(page.get("token_env") or ""), "").strip()
+
+        if live_page_ids is not None and page_id and page_id not in live_page_ids:
+            _purge_deleted_page_in_agent(
+                page, state, args.state, scheduled_entries, args.dry_run,
+                reason="not returned by /me/accounts",
+            )
+            total_removed += 1
+            continue
+
+        if page.get("enabled", True) and page_id and token:
+            _, p_code, p_err = api_request(
+                session,
+                "GET",
+                f"{base}/{page_id}",
+                params={"fields": "id,name", "access_token": token},
+                secrets=all_secrets,
+            )
+            if p_err:
+                scope = _stop_scope(p_code, _parse_subcode(p_err), p_err)
+                if scope == "deleted":
+                    _purge_deleted_page_in_agent(
+                        page, state, args.state, scheduled_entries, args.dry_run,
+                        reason=p_err,
+                    )
+                    total_removed += 1
+                    continue
+                if scope == "global":
+                    print(f"[STOP] Halting due to Meta policy block (code 368) on {slot}: {p_err}")
+                    total_errors += 1
+                    break
+                if scope == "page":
+                    print(f"[SKIP-PAGE] Skipping {slot} after token/role error (code 190): {p_err}")
+                    total_errors += 1
+                    continue
+
         fc_posted, fc_errors, fc_stop = post_first_comments_for_page(
             session=session,
             base=base,
@@ -716,6 +828,13 @@ def main() -> int:
         if fc_stop == "global":
             print("[STOP] Halting due to Meta policy block (code 368) during first-comment publishing.")
             break
+        if fc_stop == "deleted":
+            _purge_deleted_page_in_agent(
+                page, state, args.state, scheduled_entries, args.dry_run,
+                reason="Page deleted/inaccessible during first-comment check",
+            )
+            total_removed += 1
+            continue
         if fc_stop == "page":
             print(f"[SKIP-PAGE] Skipping {page['slot']} after token/role error (code 190); continuing with remaining Pages.")
             continue
@@ -739,13 +858,20 @@ def main() -> int:
         if stop_scope == "global":
             print("[STOP] Halting due to Meta policy block (code 368).")
             break
+        if stop_scope == "deleted":
+            _purge_deleted_page_in_agent(
+                page, state, args.state, scheduled_entries, args.dry_run,
+                reason="Page deleted/inaccessible during comment sync",
+            )
+            total_removed += 1
+            continue
         if stop_scope == "page":
             print(f"[SKIP-PAGE] {page['slot']} hit token/role error (code 190); continuing with remaining Pages.")
             continue
 
     print(
         f"\nSummary: first_comments={total_first_comments}, replied={total_replied}, skipped={total_skipped}, "
-        f"errors={total_errors}, dry_run={args.dry_run}"
+        f"removed_pages={total_removed}, errors={total_errors}, dry_run={args.dry_run}"
     )
     return 1 if total_errors > 0 else 0
 

@@ -31,6 +31,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import page_cleanup  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "pages.json"
 EXAMPLE_CONFIG_PATH = REPO_ROOT / "config" / "pages.example.json"
@@ -1061,6 +1064,25 @@ class MetaGraphClient:
 
         return result
 
+    def verify_page_accessible(self, page: PageConfig) -> None:
+        """Lightweight read-only check; raises MetaAPIError if Page is deleted or inaccessible."""
+        secrets = [page.token, self.app_secret]
+        resp = self.requests.get(
+            f"{self.graph_base}/{page.page_id}",
+            params={"fields": "id,name", "access_token": page.token},
+            timeout=30,
+        )
+        self._raise_if_error(resp, secrets)
+
+    def list_live_page_ids(self, user_token: str) -> tuple[set[str] | None, str | None]:
+        """Return currently accessible Page IDs from /me/accounts if FB_USER_TOKEN is set."""
+        return page_cleanup.fetch_live_page_ids(
+            self.requests,
+            self.graph_base,
+            user_token,
+            secrets=[self.app_secret],
+        )
+
     def _get_paginated(
         self,
         url: str,
@@ -1414,6 +1436,38 @@ def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
     return 1 if failures else 0
 
 
+def _stop_and_purge_deleted_page(
+    page: PageConfig,
+    state: dict[str, Any],
+    state_path: Path,
+    already_done: set[str],
+    dry_run: bool,
+    reason: str,
+) -> None:
+    print(f"  [DELETED-PAGE] {page.slot}: {page.name} — stopping uploads/schedule ({reason}).")
+    if dry_run:
+        return
+    slots = {page.slot}
+    page_ids = {page.page_id} if page.page_id else set()
+    sched_removed = page_cleanup.purge_pages_from_scheduled_log_data(state, slots, page_ids)
+    if sched_removed:
+        save_state(state_path, state)
+        already_done.clear()
+        already_done.update(scheduled_keys(state))
+    counts = page_cleanup.purge_deleted_pages_data(
+        [{"slot": page.slot, "page_id": page.page_id}],
+        scheduled_log_path=None,  # Already updated & saved atomically from in-memory state
+        replied_log_path=page_cleanup.DEFAULT_REPLIED_LOG if state_path == DEFAULT_STATE_PATH else None,
+        stats_history_path=page_cleanup.DEFAULT_STATS_HISTORY if state_path == DEFAULT_STATE_PATH else None,
+        page_stats_path=page_cleanup.DEFAULT_PAGE_STATS if state_path == DEFAULT_STATE_PATH else None,
+    )
+    print(
+        f"  [PURGED] {page.slot}: scheduled={sched_removed}, "
+        f"replied={counts['replied_removed']}, first_comments={counts['first_comments_removed']}, "
+        f"history={counts['history_entries_removed']}, page_stats={counts['page_stats_removed']}"
+    )
+
+
 def run_per_page_queue(
     cfg: dict[str, Any],
     pages: list[PageConfig],
@@ -1429,17 +1483,48 @@ def run_per_page_queue(
     max_per_page = int(cfg.get("max_uploads_per_page_per_run", DEFAULT_MAX_UPLOADS_PER_PAGE))
     enabled_pages = [p for p in pages if p.enabled and p.export_folder_id]
 
+    live_page_ids: set[str] | None = None
+    user_token = os.environ.get("FB_USER_TOKEN", "").strip()
+    if meta is not None and user_token:
+        live_page_ids, disc_err = meta.list_live_page_ids(user_token)
+        if disc_err:
+            print(f"[warn] /me/accounts check failed in scheduler (continuing with per-Page checks): {disc_err}")
+        else:
+            print(f"[DISCOVERY] /me/accounts ok: {len(live_page_ids or set())} live Page(s).")
+
     failures = 0
     scheduled_count = 0
     preview_count = 0
     skipped_existing_count = 0
+    removed_count = 0
 
     with tempfile.TemporaryDirectory(prefix="fb_sched_") as tmp_dir_str:
         tmp_dir = Path(tmp_dir_str)
         for page in enabled_pages:
             print(f"\n=== {page.slot}: {page.name} (folder={page.export_folder_id}) ===")
+            if live_page_ids is not None and page.page_id and page.page_id not in live_page_ids:
+                _stop_and_purge_deleted_page(
+                    page, state, state_path, already_done, dry_run,
+                    reason="not returned by /me/accounts",
+                )
+                removed_count += 1
+                continue
+
             existing_fb_media: list[dict[str, Any]] = []
             if meta is not None and page.page_id and page.token:
+                try:
+                    meta.verify_page_accessible(page)
+                except MetaAPIError as exc:
+                    if page_cleanup.is_page_deleted_or_inaccessible(exc.code, exc.subcode, str(exc)):
+                        _stop_and_purge_deleted_page(
+                            page, state, state_path, already_done, dry_run,
+                            reason=str(exc),
+                        )
+                        removed_count += 1
+                        continue
+                    print(f"  [error] {page.slot}: access check failed: {exc}")
+                    failures += 1
+                    continue
                 existing_fb_media = meta.list_existing_media(page)
                 print(f"  Found {len(existing_fb_media)} existing Reel(s)/video(s)/scheduled post(s) on Facebook.")
 
@@ -1603,6 +1688,13 @@ def run_per_page_queue(
                             page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
                         )
                 except MetaAPIError as exc:
+                    if page_cleanup.is_page_deleted_or_inaccessible(exc.code, exc.subcode, str(exc)):
+                        _stop_and_purge_deleted_page(
+                            page, state, state_path, already_done, dry_run,
+                            reason=str(exc),
+                        )
+                        removed_count += 1
+                        break
                     print(f"  [error] '{sub_name}': {exc}")
                     failures += 1
                     break
@@ -1639,12 +1731,12 @@ def run_per_page_queue(
     if dry_run:
         print(
             f"\nSummary: previewed={preview_count}, scheduled=0, "
-            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=True"
+            f"skipped_existing={skipped_existing_count}, removed_pages={removed_count}, failures={failures}, dry_run=True"
         )
     else:
         print(
             f"\nSummary: scheduled={scheduled_count}, "
-            f"skipped_existing={skipped_existing_count}, failures={failures}, dry_run=False"
+            f"skipped_existing={skipped_existing_count}, removed_pages={removed_count}, failures={failures}, dry_run=False"
         )
     return 1 if failures else 0
 
@@ -1847,6 +1939,14 @@ def main(argv: list[str] | None = None) -> int:
                             page.page_id, page.token, local_video, title, description, scheduled_ts, local_thumb
                         )
                 except MetaAPIError as exc:
+                    if page_cleanup.is_page_deleted_or_inaccessible(exc.code, exc.subcode, str(exc)):
+                        _stop_and_purge_deleted_page(
+                            page, state, args.state, already_done, args.dry_run,
+                            reason=str(exc),
+                        )
+                        blocked_pages.add(slot)
+                        all_slots_succeeded = False
+                        continue
                     print(f"  [error] {slot}: {exc}")
                     if exc.category in {"token_invalid", "permission_error", "policy_block"}:
                         blocked_pages.add(slot)
