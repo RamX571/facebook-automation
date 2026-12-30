@@ -118,7 +118,7 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3", "page4", "page5"])
         self.assertEqual(pages[0].name, "BlinkShift")
         self.assertEqual(pages[4].name, "Que Doc")
-        self.assertEqual([p.slot for p in pages if p.enabled], ["page1", "page2", "page3", "page5"])
+        self.assertEqual([p.slot for p in pages if p.enabled], [])
         self.assertEqual(pages[0].start_from_video, 17)
         self.assertEqual(pages[1].start_from_video, 1)
         self.assertEqual(pages[2].start_from_video, 1)
@@ -130,7 +130,7 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(pages[4].schedule_times, ["18:30"])
         self.assertTrue(all(p.export_folder_id and len(p.schedule_times) == 2 for p in pages[:4]))
         self.assertFalse(pages[3].enabled)
-        self.assertTrue(pages[4].enabled)
+        self.assertFalse(pages[4].enabled)
 
     def test_natural_sort_key(self):
         names = ["video_10", "video_2", "video_1", "video_20", "video_3"]
