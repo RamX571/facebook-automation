@@ -397,9 +397,10 @@ import { avatar } from "./photos.js";
   function mergePages(stats, feed) {
     const metaList = Array.isArray(feed?.pages_meta) ? feed.pages_meta : [];
     const statList = Array.isArray(stats?.pages) ? stats.pages : [];
+    const hasStatsPages = Array.isArray(stats?.pages);
     const metaBySlot = new Map(metaList.map((m) => [m.slot, m]));
     const statBySlot = new Map(statList.map((s) => [s.slot, s]));
-    const slots = [...new Set([...metaList.map((m) => m.slot), ...statList.map((s) => s.slot)])];
+    const slots = [...new Set((hasStatsPages ? statList : metaList).map((m) => m.slot).filter(Boolean))];
 
     return slots.map((slot) => {
       const m = metaBySlot.get(slot) || {};
@@ -626,7 +627,7 @@ import { avatar } from "./photos.js";
     el.footerApi.textContent = apiVer;
 
     if (state.stats?.generated_at) {
-      el.lastUpdated.textContent = `Updated ${fmtDateTime(state.stats.generated_at)} ${tzShortLabel()} (${fmtRelative(state.stats.generated_at)}) · Auto-syncs every 6 hours`;
+      el.lastUpdated.textContent = `Updated ${fmtDateTime(state.stats.generated_at)} ${tzShortLabel()} (${fmtRelative(state.stats.generated_at)}) · Auto-syncs every 30 minutes`;
     } else {
       el.lastUpdated.textContent = "Waiting for latest telemetry snapshot.";
     }
@@ -634,9 +635,10 @@ import { avatar } from "./photos.js";
     const connected = totals.connected_pages;
     const configured = totals.configured_pages ?? (state.pages.length || null);
     el.totalPages.textContent = isFiniteNum(connected) ? fmtNum(connected) : EM_DASH;
-    el.totalPagesSub.textContent = isFiniteNum(configured) ? `of ${fmtNum(configured)} configured` : "From config/pages.json";
-    el.kpiPagesDelta.textContent = isFiniteNum(connected) && connected === configured ? "All OK" : "Check";
-    el.kpiPagesDelta.className = `delta-badge ${isFiniteNum(connected) && connected === configured ? "is-up" : "is-down"}`;
+    el.totalPagesSub.textContent = isFiniteNum(configured) ? `of ${fmtNum(configured)} active` : "From Meta Graph API";
+    const allOk = isFiniteNum(connected) && configured > 0 && connected === configured;
+    el.kpiPagesDelta.textContent = configured === 0 ? "No Pages" : allOk ? "All OK" : "Check";
+    el.kpiPagesDelta.className = `delta-badge ${configured === 0 ? "is-neutral" : allOk ? "is-up" : "is-down"}`;
 
     el.totalFollowers.textContent = fmtNum(totals.followers_count);
     el.totalLikesSub.textContent = `Page likes: ${fmtNum(totals.likes_count)}`;
@@ -706,7 +708,7 @@ import { avatar } from "./photos.js";
     }
 
     const pts = state.history;
-    el.chartSubtitle.textContent = `${pts.length} real snapshot${pts.length === 1 ? "" : "s"} recorded · Auto-syncs every 6 hours`;
+    el.chartSubtitle.textContent = `${pts.length} real snapshot${pts.length === 1 ? "" : "s"} recorded · Auto-syncs every 30 minutes`;
 
     if (pts.length === 0) {
       el.chartContainer.append(node("p", "state-text", "No historical snapshots recorded yet."));
@@ -869,10 +871,14 @@ import { avatar } from "./photos.js";
 
   function getLiveQueueItems() {
     const nowSec = Math.floor(Date.now() / 1000);
-    return (state.feed?.queue || []).map((q) => ({
-      ...q,
-      is_future: q.scheduled_publish_time >= nowSec,
-    }));
+    const hasStatsPages = Array.isArray(state.stats?.pages);
+    const activeSlots = new Set(state.pages.map((p) => p.slot));
+    return (state.feed?.queue || [])
+      .filter((q) => !hasStatsPages || activeSlots.has(q.slot))
+      .map((q) => ({
+        ...q,
+        is_future: q.scheduled_publish_time >= nowSec,
+      }));
   }
 
   function renderUpNext() {
@@ -1209,7 +1215,11 @@ import { avatar } from "./photos.js";
     }
 
     el.activityList.textContent = "";
-    let events = Array.isArray(eng.recent_activity) ? eng.recent_activity : [];
+    const hasStatsPages = Array.isArray(state.stats?.pages);
+    const activeSlots = new Set(state.pages.map((p) => p.slot));
+    let events = (Array.isArray(eng.recent_activity) ? eng.recent_activity : []).filter(
+      (e) => !hasStatsPages || activeSlots.has(e.slot),
+    );
     if (state.activityFilter !== "all") events = events.filter((e) => e.kind === state.activityFilter);
 
     if (events.length === 0) {

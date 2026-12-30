@@ -143,23 +143,65 @@ def merge_history_points(existing: list[dict[str, Any]], new_points: list[dict[s
     return ordered[-MAX_HISTORY_POINTS:]
 
 
-def sanitize_pages_meta(cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """Strip Drive folder IDs and secret env var names, keeping only UI-safe metadata."""
-    out: list[dict[str, Any]] = []
-    for p in cfg.get("pages") or []:
-        slot = str(p.get("slot") or "").strip()
-        if not slot:
+def sanitize_pages_meta(
+    cfg: dict[str, Any],
+    active_stats_pages: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Strip Drive folder IDs and secret env var names, keeping only UI-safe metadata.
+
+    When active_stats_pages is provided (including an empty list), it is treated as
+    the authoritative list of live Pages so deleted/inaccessible Pages are excluded
+    and newly auto-discovered Pages are automatically included.
+    """
+    cfg_pages = [p for p in (cfg.get("pages") or []) if isinstance(p, dict)]
+    cfg_by_slot = {str(p.get("slot") or "").strip(): p for p in cfg_pages if str(p.get("slot") or "").strip()}
+    cfg_by_id = {str(p.get("page_id") or "").strip(): p for p in cfg_pages if str(p.get("page_id") or "").strip()}
+    default_type = str(cfg.get("default_type") or "reel")
+
+    if active_stats_pages is None:
+        out: list[dict[str, Any]] = []
+        for p in cfg_pages:
+            slot = str(p.get("slot") or "").strip()
+            if not slot:
+                continue
+            out.append(
+                {
+                    "slot": slot,
+                    "name": str(p.get("name") or slot).strip(),
+                    "page_id": str(p.get("page_id") or "").strip() or None,
+                    "enabled": bool(p.get("enabled", True)),
+                    "auto_discovered": False,
+                    "default_type": str(p.get("default_type") or default_type),
+                    "schedule_times": [str(t) for t in (p.get("schedule_times") or [])],
+                    "schedule_times_note": clean_display_text(p.get("schedule_times_note")),
+                    "page_url": build_fallback_page_url(p),
+                }
+            )
+        return out
+
+    out = []
+    seen_slots: set[str] = set()
+    for sp in active_stats_pages:
+        if not isinstance(sp, dict):
             continue
+        slot = str(sp.get("slot") or "").strip()
+        if not slot or slot in seen_slots:
+            continue
+        seen_slots.add(slot)
+        pid = str(sp.get("page_id") or "").strip()
+        cp = (cfg_by_id.get(pid) if pid else None) or cfg_by_slot.get(slot) or {}
+        sched_times = sp.get("schedule_times") if isinstance(sp.get("schedule_times"), list) else cp.get("schedule_times")
         out.append(
             {
                 "slot": slot,
-                "name": str(p.get("name") or slot).strip(),
-                "page_id": str(p.get("page_id") or "").strip() or None,
-                "enabled": bool(p.get("enabled", True)),
-                "default_type": str(p.get("default_type") or cfg.get("default_type") or "reel"),
-                "schedule_times": [str(t) for t in (p.get("schedule_times") or [])],
-                "schedule_times_note": clean_display_text(p.get("schedule_times_note")),
-                "page_url": build_fallback_page_url(p),
+                "name": str(sp.get("name") or cp.get("name") or slot).strip(),
+                "page_id": pid or str(cp.get("page_id") or "").strip() or None,
+                "enabled": sp["enabled"] if isinstance(sp.get("enabled"), bool) else bool(cp.get("enabled", True)),
+                "auto_discovered": bool(sp.get("auto_discovered", False)),
+                "default_type": str(cp.get("default_type") or default_type),
+                "schedule_times": [str(t) for t in (sched_times or [])],
+                "schedule_times_note": clean_display_text(cp.get("schedule_times_note")),
+                "page_url": str(sp.get("page_url") or "").strip() or build_fallback_page_url(cp or sp),
             }
         )
     return out
@@ -185,6 +227,7 @@ def build_queue_items(
     scheduled_log: dict[str, Any],
     page_names: dict[str, str],
     now_ts: int,
+    active_slots: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Split logged Reels into all upcoming + latest recent published items, without Drive IDs."""
     raw_items = scheduled_log.get("scheduled") if isinstance(scheduled_log, dict) else []
@@ -195,14 +238,18 @@ def build_queue_items(
     past: list[dict[str, Any]] = []
     thumb_ok = 0
     by_type: Counter[str] = Counter()
+    total_active = 0
 
     for row in raw_items:
         if not isinstance(row, dict):
             continue
+        slot = str(row.get("page_slot") or "").strip()
+        if active_slots is not None and slot not in active_slots:
+            continue
+        total_active += 1
         ts = parse_unix_ts(row)
         if ts <= 0:
             continue
-        slot = str(row.get("page_slot") or "").strip()
         vtype = str(row.get("video_type") or "reel").strip().lower()
         thumb_status = str(row.get("thumbnail_status") or "unknown").strip().lower()
         if thumb_status == "uploaded":
@@ -230,7 +277,7 @@ def build_queue_items(
     combined = upcoming + past[:MAX_PAST_QUEUE_ITEMS]
 
     summary = {
-        "total_logged": len(raw_items),
+        "total_logged": total_active,
         "upcoming_count": len(upcoming),
         "published_logged_count": len(past),
         "thumbnail_uploaded_count": thumb_ok,
@@ -242,6 +289,7 @@ def build_queue_items(
 def build_engagement_summary(
     replied_log: dict[str, Any],
     page_names: dict[str, str],
+    active_slots: set[str] | None = None,
 ) -> dict[str, Any]:
     """Summarize automated comment replies & first comments without exposing user/comment IDs."""
     replied_map = replied_log.get("replied") if isinstance(replied_log, dict) else {}
@@ -253,6 +301,8 @@ def build_engagement_summary(
 
     by_page: dict[str, dict[str, int]] = {}
     events: list[dict[str, Any]] = []
+    replies_total = 0
+    first_total = 0
 
     def ensure_slot(slot: str) -> dict[str, int]:
         if slot not in by_page:
@@ -263,6 +313,9 @@ def build_engagement_summary(
         if not isinstance(entry, dict):
             continue
         slot = str(entry.get("page_slot") or "").strip()
+        if active_slots is not None and slot not in active_slots:
+            continue
+        replies_total += 1
         if slot:
             ensure_slot(slot)["replies"] += 1
         events.append(
@@ -279,6 +332,9 @@ def build_engagement_summary(
         if not isinstance(entry, dict):
             continue
         slot = str(entry.get("page_slot") or "").strip()
+        if active_slots is not None and slot not in active_slots:
+            continue
+        first_total += 1
         if slot:
             ensure_slot(slot)["first_comments"] += 1
         events.append(
@@ -295,8 +351,8 @@ def build_engagement_summary(
     events.sort(key=lambda e: e["at"], reverse=True)
 
     return {
-        "replies_total": len(replied_map),
-        "first_comments_total": len(first_map),
+        "replies_total": replies_total,
+        "first_comments_total": first_total,
         "by_page": by_page,
         "recent_activity": events[:MAX_ACTIVITY_ITEMS],
     }
@@ -330,23 +386,41 @@ def build_all(
         "points": points,
     }
 
-    pages_meta = sanitize_pages_meta(cfg if isinstance(cfg, dict) else {})
+    active_stats_pages = (
+        stats["pages"]
+        if isinstance(stats, dict) and isinstance(stats.get("pages"), list)
+        else None
+    )
+    pages_meta = sanitize_pages_meta(cfg if isinstance(cfg, dict) else {}, active_stats_pages=active_stats_pages)
+    active_slots = {p["slot"] for p in pages_meta} if active_stats_pages is not None else None
     page_names = {p["slot"]: p["name"] for p in pages_meta}
-    # Also include names from stats payload if present
-    for p in (stats.get("pages") if isinstance(stats, dict) else None) or []:
-        if p.get("slot") and p.get("name"):
+    # Also include latest names from stats payload if present
+    for p in active_stats_pages or []:
+        if isinstance(p, dict) and p.get("slot") and p.get("name"):
             page_names[str(p["slot"])] = str(p["name"]).strip()
 
-    queue, queue_summary = build_queue_items(scheduled_log, page_names, now_ts)
-    engagement = build_engagement_summary(replied_log, page_names)
+    queue, queue_summary = build_queue_items(scheduled_log, page_names, now_ts, active_slots=active_slots)
+    engagement = build_engagement_summary(replied_log, page_names, active_slots=active_slots)
 
-    feed_payload = {
+    raw_discovery = stats.get("discovery") if isinstance(stats, dict) and isinstance(stats.get("discovery"), dict) else None
+    discovery_meta = (
+        {
+            "mode": str(raw_discovery.get("mode") or "page_secrets"),
+            "status": str(raw_discovery.get("status") or "not_configured"),
+            "discovered_count": to_int_or_none(raw_discovery.get("discovered_count")) or 0,
+            "removed_count": to_int_or_none(raw_discovery.get("removed_count")) or 0,
+        }
+        if raw_discovery
+        else None
+    )
+
+    feed_payload: dict[str, Any] = {
         "schema_version": 1,
         "generated_at": datetime.fromtimestamp(now_ts, tz=timezone.utc).isoformat().replace("+00:00", "Z"),
         "timezone": str((cfg or {}).get("timezone") or "Asia/Kolkata"),
         "graph_api_version": str((cfg or {}).get("graph_api_version") or "v27.0"),
         "schedule_cadence": {
-            "stats_sync": "Every 6 hours",
+            "stats_sync": "Every 30 minutes",
             "video_scheduler": "Twice daily (08:00 & 20:00 IST)",
             "comment_agent": "Every 15 minutes",
         },
@@ -355,6 +429,8 @@ def build_all(
         "queue": queue,
         "engagement": engagement,
     }
+    if discovery_meta is not None:
+        feed_payload["discovery"] = discovery_meta
 
     write_json_atomic(history_path, history_payload)
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -87,6 +87,50 @@ def build_fallback_page_url(page_cfg: dict[str, Any], page_id: str) -> str | Non
     return None
 
 
+def _api_get_json_detailed(
+    session: Any,
+    url: str,
+    params: dict[str, Any],
+    secrets: list[str],
+    timeout: int = 30,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    try:
+        resp = session.get(url, params=params, timeout=timeout)
+        body = resp.json() if resp.content else {}
+        if resp.status_code >= 400 or (isinstance(body, dict) and "error" in body):
+            err = body.get("error", {}) if isinstance(body, dict) else {}
+            code = err.get("code")
+            subcode = err.get("error_subcode")
+            msg = redact(str(err.get("message") or resp.text), secrets)
+            sub_txt = f", subcode={subcode}" if subcode is not None else ""
+            formatted = f"HTTP {resp.status_code} (code={code}{sub_txt}): {msg}"
+            return None, {
+                "status_code": resp.status_code,
+                "code": code,
+                "subcode": subcode,
+                "message": msg,
+                "formatted": formatted,
+            }
+        if not isinstance(body, dict):
+            return None, {
+                "status_code": resp.status_code,
+                "code": None,
+                "subcode": None,
+                "message": "Unexpected non-object response from Meta API.",
+                "formatted": "Unexpected non-object response from Meta API.",
+            }
+        return body, None
+    except Exception as exc:
+        msg = redact(str(exc), secrets)
+        return None, {
+            "status_code": None,
+            "code": None,
+            "subcode": None,
+            "message": msg,
+            "formatted": msg,
+        }
+
+
 def _api_get_json(
     session: Any,
     url: str,
@@ -94,19 +138,36 @@ def _api_get_json(
     secrets: list[str],
     timeout: int = 30,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    try:
-        resp = session.get(url, params=params, timeout=timeout)
-        body = resp.json() if resp.content else {}
-        if resp.status_code >= 400 or (isinstance(body, dict) and "error" in body):
-            err = body.get("error", {}) if isinstance(body, dict) else {}
-            code = err.get("code")
-            msg = redact(str(err.get("message") or resp.text), secrets)
-            return None, f"HTTP {resp.status_code} (code={code}): {msg}"
-        if not isinstance(body, dict):
-            return None, "Unexpected non-object response from Meta API."
-        return body, None
-    except Exception as exc:
-        return None, redact(str(exc), secrets)
+    data, err = _api_get_json_detailed(session, url, params, secrets, timeout=timeout)
+    return data, (err["formatted"] if err else None)
+
+
+def is_page_deleted_or_inaccessible(err: dict[str, Any] | None) -> bool:
+    """Return True when Meta reports a Page was deleted, deactivated, or lost access."""
+    if not err:
+        return False
+    code = err.get("code")
+    subcode = err.get("subcode")
+    msg = str(err.get("message") or "").lower()
+
+    if code == 803:
+        return True
+    if code == 100 and (
+        subcode == 33
+        or "does not exist" in msg
+        or "cannot be loaded" in msg
+        or "has been deleted" in msg
+    ):
+        return True
+    if code == 190 and (
+        subcode == 492
+        or "not accessible" in msg
+        or "administrator, editor, or moderator" in msg
+        or "no longer available" in msg
+        or "has been deleted" in msg
+    ):
+        return True
+    return False
 
 
 def fetch_paginated(
@@ -139,20 +200,65 @@ def fetch_paginated(
     return rows, None
 
 
+def discover_account_pages(
+    session: Any,
+    base: str,
+    user_token: str,
+    secrets: list[str],
+    max_pages: int = 10,
+    timeout: int = 30,
+) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None]:
+    """Fetch all Facebook Pages currently accessible to the account via /me/accounts."""
+    rows: list[dict[str, Any]] = []
+    next_url: str | None = f"{base}/me/accounts"
+    next_params: dict[str, Any] | None = {
+        "fields": "id,name,username,category,link,fan_count,followers_count,access_token,tasks",
+        "limit": 100,
+        "access_token": user_token,
+    }
+
+    for _ in range(max_pages):
+        if not next_url:
+            break
+        data, err = _api_get_json_detailed(session, next_url, next_params or {}, secrets, timeout=timeout)
+        if err:
+            return None, err
+        batch = (data or {}).get("data")
+        if isinstance(batch, list):
+            rows.extend(item for item in batch if isinstance(item, dict) and str(item.get("id") or "").strip())
+        paging = (data or {}).get("paging") or {}
+        next_link = paging.get("next")
+        next_url = str(next_link) if next_link else None
+        next_params = None
+
+    return rows, None
+
+
 def collect_page_stats(
     session: Any,
     base: str,
     page_cfg: dict[str, Any],
     secrets: list[str],
     now_ts: int,
+    token_override: str | None = None,
+    page_id_override: str | None = None,
+    auto_discovered: bool = False,
 ) -> dict[str, Any]:
-    """Collect read-only statistics for a single configured Facebook Page."""
+    """Collect read-only statistics for a single Facebook Page."""
     slot = str(page_cfg.get("slot") or "")
     name_fallback = str(page_cfg.get("name") or slot).strip()
     page_id_env = str(page_cfg.get("page_id_env") or "")
     token_env = str(page_cfg.get("token_env") or "")
-    page_id = os.environ.get(page_id_env, "").strip() or str(page_cfg.get("page_id") or "").strip()
-    token = os.environ.get(token_env, "").strip()
+    page_id = (
+        str(page_id_override).strip()
+        if page_id_override
+        else (os.environ.get(page_id_env, "").strip() or str(page_cfg.get("page_id") or "").strip())
+    )
+    token = (
+        str(token_override).strip()
+        if token_override
+        else (os.environ.get(token_env, "").strip() if token_env else "")
+    )
     enabled = bool(page_cfg.get("enabled", True))
 
     record: dict[str, Any] = {
@@ -160,6 +266,7 @@ def collect_page_stats(
         "name": name_fallback,
         "page_id": page_id or None,
         "enabled": enabled,
+        "auto_discovered": bool(auto_discovered),
         "status": "missing_credentials",
         "username": None,
         "category": None,
@@ -172,6 +279,7 @@ def collect_page_stats(
         "schedule_times": list(page_cfg.get("schedule_times") or []),
         "error": None,
         "field_errors": {},
+        "_inaccessible": False,
     }
 
     if not page_id or not token:
@@ -179,7 +287,7 @@ def collect_page_stats(
         return record
 
     # 1. Profile metrics (followers_count, fan_count / likes, category, link, username)
-    profile, prof_err = _api_get_json(
+    profile, prof_err_info = _api_get_json_detailed(
         session,
         f"{base}/{page_id}",
         {
@@ -188,8 +296,13 @@ def collect_page_stats(
         },
         secrets,
     )
-    if prof_err:
-        record["field_errors"]["profile"] = prof_err
+    if prof_err_info:
+        record["field_errors"]["profile"] = prof_err_info["formatted"]
+        if is_page_deleted_or_inaccessible(prof_err_info):
+            record["_inaccessible"] = True
+            record["status"] = "error"
+            record["error"] = prof_err_info["formatted"]
+            return record
     elif profile:
         raw_name = str(profile.get("name") or "").strip()
         if raw_name:
@@ -262,6 +375,156 @@ def collect_page_stats(
     return record
 
 
+def _configured_page_id(page_cfg: dict[str, Any], env: dict[str, str]) -> str:
+    page_id_env = str(page_cfg.get("page_id_env") or "")
+    return (env.get(page_id_env, "").strip() if page_id_env else "") or str(page_cfg.get("page_id") or "").strip()
+
+
+def _clean_record(record: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in record.items() if not k.startswith("_")}
+
+
+def collect_all_pages(
+    session: Any,
+    base: str,
+    cfg: dict[str, Any],
+    env: dict[str, str],
+    all_secrets: list[str],
+    now_ts: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Collect active Pages using /me/accounts auto-discovery when FB_USER_TOKEN is set.
+
+    Returns (active_records, removed_pages, discovery_meta).
+    """
+    configured_pages: list[dict[str, Any]] = list(cfg.get("pages") or [])
+    user_token = env.get("FB_USER_TOKEN", "").strip()
+    discovery: dict[str, Any] = {
+        "mode": "user_token" if user_token else "page_secrets",
+        "status": "not_configured",
+        "discovered_count": 0,
+        "removed_count": 0,
+        "error": None,
+    }
+    removed_pages: list[dict[str, Any]] = []
+    active_records: list[dict[str, Any]] = []
+
+    cfg_by_id: dict[str, dict[str, Any]] = {}
+    for page_cfg in configured_pages:
+        pid = _configured_page_id(page_cfg, env)
+        if pid:
+            cfg_by_id[pid] = page_cfg
+
+    discovered_rows: list[dict[str, Any]] | None = None
+    if user_token:
+        all_secrets.append(user_token)
+        rows, disc_err = discover_account_pages(session, base, user_token, all_secrets)
+        if disc_err:
+            discovery["status"] = "error"
+            discovery["error"] = disc_err["formatted"]
+        else:
+            discovered_rows = rows or []
+            discovery["status"] = "ok"
+            for row in discovered_rows:
+                tok = str(row.get("access_token") or "").strip()
+                if tok:
+                    all_secrets.append(tok)
+
+    if discovered_rows is not None:
+        live_ids = {str(r.get("id") or "").strip() for r in discovered_rows if str(r.get("id") or "").strip()}
+        for page_cfg in configured_pages:
+            pid = _configured_page_id(page_cfg, env)
+            if pid and pid not in live_ids:
+                removed_pages.append(
+                    {
+                        "slot": str(page_cfg.get("slot") or ""),
+                        "name": str(page_cfg.get("name") or page_cfg.get("slot") or pid).strip(),
+                        "page_id": pid,
+                        "reason": "not_in_account_access",
+                        "error": "Page no longer returned by /me/accounts (deleted or access removed).",
+                    }
+                )
+
+        # Preserve configured order first, then append newly discovered Pages in deterministic ID order.
+        row_by_id = {str(r.get("id") or "").strip(): r for r in discovered_rows if str(r.get("id") or "").strip()}
+        ordered_ids: list[str] = []
+        seen_ids: set[str] = set()
+        for page_cfg in configured_pages:
+            pid = _configured_page_id(page_cfg, env)
+            if pid in row_by_id and pid not in seen_ids:
+                ordered_ids.append(pid)
+                seen_ids.add(pid)
+        for pid in sorted(row_by_id):
+            if pid not in seen_ids:
+                ordered_ids.append(pid)
+                seen_ids.add(pid)
+
+        for pid in ordered_ids:
+            row = row_by_id[pid]
+            existing_cfg = cfg_by_id.get(pid)
+            is_new = existing_cfg is None
+            page_cfg = existing_cfg or {
+                "slot": f"auto_{pid}",
+                "name": str(row.get("name") or f"Page {pid}").strip(),
+                "page_id": pid,
+                "enabled": True,
+                "schedule_times": [],
+            }
+            tok_override = str(row.get("access_token") or "").strip() or None
+            rec = collect_page_stats(
+                session,
+                base,
+                page_cfg,
+                all_secrets,
+                now_ts,
+                token_override=tok_override,
+                page_id_override=pid,
+                auto_discovered=is_new,
+            )
+            if rec.get("_inaccessible"):
+                removed_pages.append(
+                    {
+                        "slot": rec["slot"],
+                        "name": rec["name"],
+                        "page_id": rec["page_id"],
+                        "reason": "inaccessible_or_deleted",
+                        "error": rec["error"],
+                    }
+                )
+                continue
+            if is_new:
+                discovery["discovered_count"] += 1
+            active_records.append(_clean_record(rec))
+    else:
+        for page_cfg in configured_pages:
+            pid = _configured_page_id(page_cfg, env)
+            token_env = str(page_cfg.get("token_env") or "")
+            tok = env.get(token_env, "").strip() if token_env else ""
+            rec = collect_page_stats(
+                session,
+                base,
+                page_cfg,
+                all_secrets,
+                now_ts,
+                token_override=tok or None,
+                page_id_override=pid or None,
+            )
+            if rec.get("_inaccessible"):
+                removed_pages.append(
+                    {
+                        "slot": rec["slot"],
+                        "name": rec["name"],
+                        "page_id": rec["page_id"],
+                        "reason": "inaccessible_or_deleted",
+                        "error": rec["error"],
+                    }
+                )
+                continue
+            active_records.append(_clean_record(rec))
+
+    discovery["removed_count"] = len(removed_pages)
+    return active_records, removed_pages, discovery
+
+
 def sum_optional(values: list[int | None]) -> int | None:
     present = [v for v in values if v is not None]
     return sum(present) if present else None
@@ -273,6 +536,8 @@ def build_stats_payload(
     graph_version: str,
     now_ts: int,
     repo: str = DEFAULT_REPO,
+    removed_pages: list[dict[str, Any]] | None = None,
+    discovery: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble the complete state/page_stats.json payload with null-safe totals."""
     connected = sum(1 for p in page_records if p.get("status") in {"ok", "partial"})
@@ -290,7 +555,7 @@ def build_stats_payload(
         else None
     )
 
-    return {
+    payload: dict[str, Any] = {
         "schema_version": 1,
         "generated_at": unix_to_iso_utc(now_ts),
         "graph_api_version": graph_version,
@@ -309,6 +574,11 @@ def build_stats_payload(
         },
         "pages": page_records,
     }
+    if discovery is not None:
+        payload["discovery"] = discovery
+    if removed_pages is not None:
+        payload["removed_pages"] = removed_pages
+    return payload
 
 
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
@@ -337,11 +607,15 @@ def main(argv: list[str] | None = None) -> int:
     graph_version = os.environ.get("GRAPH_API_VERSION", cfg.get("graph_api_version", DEFAULT_GRAPH_VERSION)).strip() or DEFAULT_GRAPH_VERSION
     base = f"https://graph.facebook.com/{graph_version}"
 
-    all_secrets = [os.environ.get(str(p.get("token_env") or ""), "").strip() for p in pages]
-    all_secrets.append(os.environ.get("META_APP_SECRET", "").strip())
+    env = dict(os.environ)
+    all_secrets = [env.get(str(p.get("token_env") or ""), "").strip() for p in pages]
+    all_secrets.append(env.get("META_APP_SECRET", "").strip())
+    user_token = env.get("FB_USER_TOKEN", "").strip()
+    if user_token:
+        all_secrets.append(user_token)
 
-    has_any_token = any(
-        os.environ.get(str(p.get("token_env") or ""), "").strip()
+    has_any_token = bool(user_token) or any(
+        env.get(str(p.get("token_env") or ""), "").strip()
         for p in pages
     )
     if not has_any_token and args.allow_unconfigured:
@@ -352,16 +626,23 @@ def main(argv: list[str] | None = None) -> int:
 
     session = requests.Session()
     now_ts = int(datetime.now(timezone.utc).timestamp())
-    records: list[dict[str, Any]] = []
-    errors = 0
+    records, removed_pages, discovery = collect_all_pages(session, base, cfg, env, all_secrets, now_ts)
 
-    for page_cfg in pages:
-        rec = collect_page_stats(session, base, page_cfg, all_secrets, now_ts)
-        records.append(rec)
-        if rec["status"] in {"error", "partial"}:
-            errors += 1
+    if discovery["status"] == "ok":
         print(
-            f"[{rec['status'].upper()}] {rec['slot']}: {rec['name']} | "
+            f"[DISCOVERY] /me/accounts ok: active={len(records)}, "
+            f"auto_discovered={discovery['discovered_count']}, removed={discovery['removed_count']}"
+        )
+    elif discovery["status"] == "error":
+        print(f"[DISCOVERY] /me/accounts failed (falling back to configured secrets): {discovery['error']}")
+
+    for rm in removed_pages:
+        print(f"[REMOVED] {rm['slot']}: {rm['name']} | reason={rm['reason']} | {rm['error']}")
+
+    for rec in records:
+        tag = "NEW" if rec.get("auto_discovered") else rec["status"].upper()
+        print(
+            f"[{tag}] {rec['slot']}: {rec['name']} | "
             f"followers={rec['followers_count']} likes={rec['likes_count']} "
             f"uploaded={rec['videos_uploaded']} scheduled={rec['videos_scheduled']} "
             f"next={rec['next_post_at'] or '—'}"
@@ -369,16 +650,27 @@ def main(argv: list[str] | None = None) -> int:
         if rec["error"]:
             print(f"  note: {rec['error']}")
 
-    repo = os.environ.get("GITHUB_REPOSITORY", "").strip() or DEFAULT_REPO
-    payload = build_stats_payload(cfg, records, graph_version, now_ts, repo=repo)
+    repo = env.get("GITHUB_REPOSITORY", "").strip() or DEFAULT_REPO
+    payload = build_stats_payload(
+        cfg,
+        records,
+        graph_version,
+        now_ts,
+        repo=repo,
+        removed_pages=removed_pages,
+        discovery=discovery,
+    )
     write_json_atomic(args.output, payload)
     print(
         f"Wrote {args.output}: connected={payload['totals']['connected_pages']}/{payload['totals']['configured_pages']}, "
-        f"followers={payload['totals']['followers_count']}, likes={payload['totals']['likes_count']}, "
-        f"uploaded={payload['totals']['videos_uploaded']}, scheduled={payload['totals']['videos_scheduled']}"
+        f"removed={len(removed_pages)}, followers={payload['totals']['followers_count']}, "
+        f"likes={payload['totals']['likes_count']}, uploaded={payload['totals']['videos_uploaded']}, "
+        f"scheduled={payload['totals']['videos_scheduled']}"
     )
-    # Fail workflow only if ALL pages failed completely
+    # Fail workflow only when no Page could be confirmed healthy or legitimately removed.
     if records and all(r["status"] in {"error", "missing_credentials"} for r in records):
+        return 1
+    if not records and not removed_pages and discovery["status"] != "ok":
         return 1
     return 0
 

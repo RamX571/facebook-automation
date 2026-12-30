@@ -159,6 +159,78 @@ class BuildDashboardDataTests(unittest.TestCase):
             self.assertEqual(hist["points"][0]["t"], "2026-12-26T12:00:00Z")
             self.assertEqual(hist["points"][1]["t"], "2026-12-27T06:00:00Z")
 
+    def test_build_all_excludes_deleted_and_includes_auto_discovered_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = root / "pages.json"
+            stats = root / "page_stats.json"
+            history = root / "stats_history.json"
+            sched = root / "scheduled_log.json"
+            replied = root / "replied_comments.json"
+            out_dir = root / "docs" / "data"
+
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "timezone": "Asia/Kolkata",
+                        "graph_api_version": "v27.0",
+                        "pages": [
+                            {"slot": "page1", "name": "Keep", "page_id": "101", "enabled": True, "schedule_times": ["05:00"]},
+                            {"slot": "page2", "name": "Deleted", "page_id": "102", "enabled": True, "schedule_times": ["06:00"]},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stats.write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-30T06:00:00Z",
+                        "discovery": {"mode": "user_token", "status": "ok", "discovered_count": 1, "removed_count": 1},
+                        "totals": {"configured_pages": 2, "connected_pages": 2, "followers_count": 20, "likes_count": 20, "videos_uploaded": 2, "videos_scheduled": 1},
+                        "pages": [
+                            {"slot": "page1", "name": "Keep", "page_id": "101", "enabled": True, "status": "ok"},
+                            {"slot": "auto_999", "name": "New Page", "page_id": "999", "enabled": True, "auto_discovered": True, "status": "ok", "page_url": "https://www.facebook.com/999"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            history.write_text(json.dumps({"schema_version": 1, "points": []}), encoding="utf-8")
+            sched.write_text(
+                json.dumps(
+                    {
+                        "scheduled": [
+                            {"page_slot": "page1", "title": "Keep Reel", "scheduled_publish_time": 1800000000, "thumbnail_status": "uploaded"},
+                            {"page_slot": "page2", "title": "Ghost Reel", "scheduled_publish_time": 1800000600, "thumbnail_status": "uploaded"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            replied.write_text(
+                json.dumps(
+                    {
+                        "replied": {
+                            "c1": {"page_slot": "page1", "reply": "Kept", "replied_at": "2026-12-30T05:00:00Z"},
+                            "c2": {"page_slot": "page2", "reply": "Ghost", "replied_at": "2026-12-30T05:10:00Z"},
+                        },
+                        "first_comments": {},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            bdd.build_all(cfg, stats, history, sched, replied, out_dir, now_ts=1798350000)
+            feed = json.loads((out_dir / "dashboard_feed.json").read_text(encoding="utf-8"))
+            self.assertEqual([p["slot"] for p in feed["pages_meta"]], ["page1", "auto_999"])
+            self.assertTrue(feed["pages_meta"][1]["auto_discovered"])
+            self.assertEqual([q["slot"] for q in feed["queue"]], ["page1"])
+            self.assertEqual(feed["queue_summary"]["total_logged"], 1)
+            self.assertEqual(feed["engagement"]["replies_total"], 1)
+            self.assertEqual(list(feed["engagement"]["by_page"].keys()), ["page1"])
+            self.assertEqual(feed["discovery"]["discovered_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

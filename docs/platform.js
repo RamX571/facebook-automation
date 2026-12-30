@@ -22,7 +22,9 @@ export function model({ stats, history, feed }) {
   const totals = stats?.totals;
   const meta = list(feed?.pages_meta);
   const pages = list(stats?.pages);
-  const slots = [...new Set([...meta, ...pages].map((p) => p.slot).filter(Boolean))];
+  const hasStatsPages = Array.isArray(stats?.pages);
+  const slots = [...new Set((hasStatsPages ? pages : meta).map((p) => p.slot).filter(Boolean))];
+  const activeSlots = new Set(slots);
   const accounts = slots.map((slot) => {
     const m = meta.find((p) => p.slot === slot);
     const p = pages.find((p) => p.slot === slot) ?? {};
@@ -54,23 +56,25 @@ export function model({ stats, history, feed }) {
       next: date(p.next_post_at),
     };
   });
-  const videos = list(feed?.queue).map((v) => {
-    const id = String(v.fb_video_id || "");
-    const time = date(num(v.scheduled_publish_time) * 1000) || date(v.scheduled_time_local);
-    const reel = v.video_type === "reel";
-    return {
-      id,
-      time,
-      key: v.slot,
-      name: v.page_name || accounts.find((a) => a.key === v.slot)?.name || "—",
-      type: reel ? "Reel" : v.video_type === "video" ? "Long" : "—",
-      title: v.title || v.label || id || "Untitled",
-      status: statusOf(v, time, time ? "Live" : "Unknown"),
-      cover: v.thumbnail_status,
-      label: v.label,
-      url: /^\d+$/.test(id) ? "https://www.facebook.com/" + (reel ? "reel/" : "watch/?v=") + id : "",
-    };
-  });
+  const videos = list(feed?.queue)
+    .filter((v) => !hasStatsPages || activeSlots.has(v.slot))
+    .map((v) => {
+      const id = String(v.fb_video_id || "");
+      const time = date(num(v.scheduled_publish_time) * 1000) || date(v.scheduled_time_local);
+      const reel = v.video_type === "reel";
+      return {
+        id,
+        time,
+        key: v.slot,
+        name: v.page_name || accounts.find((a) => a.key === v.slot)?.name || "—",
+        type: reel ? "Reel" : v.video_type === "video" ? "Long" : "—",
+        title: v.title || v.label || id || "Untitled",
+        status: statusOf(v, time, time ? "Live" : "Unknown"),
+        cover: v.thumbnail_status,
+        label: v.label,
+        url: /^\d+$/.test(id) ? "https://www.facebook.com/" + (reel ? "reel/" : "watch/?v=") + id : "",
+      };
+    });
   // Graph counts cover the complete snapshot. The feed only includes a subset of past posts.
   const points = list(history?.points)
     .map((p) => ({

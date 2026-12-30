@@ -865,8 +865,10 @@ function health(d) {
     );
   } else {
     const eng = d.engagement;
+    const activeKeys = new Set(d.accounts.map((a) => a.key));
+    const events = list(eng?.recent_activity).filter((ev) => !state.raw?.stats || activeKeys.has(ev.slot));
     const activity = section("Recent comments");
-    for (const ev of list(eng?.recent_activity)) {
+    for (const ev of events) {
       activity.append(
         el(
           "div",
@@ -886,7 +888,7 @@ function health(d) {
         ),
       );
     }
-    if (!eng?.recent_activity?.length)
+    if (!events.length)
       activity.append(empty("No comments", "No engagement events in the feed."));
     grid.append(
       section(

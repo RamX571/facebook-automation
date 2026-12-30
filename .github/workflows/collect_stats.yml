@@ -2,8 +2,8 @@ name: Collect Page Stats
 
 on:
   schedule:
-    # Runs every 6 hours (offset :15 past the hour, avoiding schedule_videos.yml at 30 2,14)
-    - cron: "15 */6 * * *"
+    # Runs every 30 minutes so deleted/revoked Pages disappear and newly granted Pages appear automatically
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 10
     env:
       GRAPH_API_VERSION: "v27.0"
+      FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
       META_APP_ID: ${{ secrets.META_APP_ID }}
       META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
       META_BUSINESS_ID: ${{ secrets.META_BUSINESS_ID }}
