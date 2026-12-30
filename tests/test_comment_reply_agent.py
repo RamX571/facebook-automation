@@ -43,6 +43,31 @@ class CommentReplyAgentTests(unittest.TestCase):
         self.assertNotIn(token, out)
         self.assertIn("[REDACTED]", out)
 
+    def test_stop_scope_distinguishes_190_and_368(self):
+        self.assertEqual(agent._stop_scope(368), "global")
+        self.assertEqual(agent._stop_scope(190), "page")
+        self.assertEqual(agent._stop_scope(100), "")
+        self.assertEqual(agent._stop_scope(None), "")
+
+    def test_disabled_page_is_skipped(self):
+        page = {
+            "slot": "page4",
+            "name": "Elena",
+            "page_id": "1498068426721790",
+            "page_id_env": "FB_PAGE_4_ID",
+            "token_env": "FB_PAGE_4_TOKEN",
+            "enabled": False,
+        }
+        state = {"version": 1, "replied": {}, "first_comments": {}}
+        self.assertEqual(
+            agent.post_first_comments_for_page(None, "https://graph.facebook.com/v27.0", page, state, [], [], True),
+            (0, 0, ""),
+        )
+        self.assertEqual(
+            agent.process_page(None, "https://graph.facebook.com/v27.0", page, state, [], True, 168, 20, 25),
+            (0, 0, 0, ""),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

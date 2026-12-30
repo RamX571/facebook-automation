@@ -352,6 +352,15 @@ def api_request(
         return None, None, redact(str(exc), secrets)
 
 
+def _stop_scope(code: int | None) -> str:
+    """Return 'global' for policy block (368), 'page' for token/role error (190), else ''."""
+    if code == 368:
+        return "global"
+    if code == 190:
+        return "page"
+    return ""
+
+
 def process_page(
     session: Any,
     base: str,
@@ -362,16 +371,20 @@ def process_page(
     lookback_hours: int,
     max_replies: int,
     max_posts: int,
-) -> tuple[int, int, int, bool]:
-    """Process comments for one Page. Returns (replied, skipped, errors, stop_all)."""
+) -> tuple[int, int, int, str]:
+    """Process comments for one Page. Returns (replied, skipped, errors, stop_scope)."""
     slot = page["slot"]
     page_name = page.get("name", slot)
+    if not page.get("enabled", True):
+        print(f"=== {slot}: {page_name} — SKIPPED (disabled in config) ===")
+        return 0, 0, 0, ""
+
     page_id = os.environ.get(page["page_id_env"], "").strip() or page.get("page_id", "")
     token = os.environ.get(page["token_env"], "").strip()
 
     if not page_id or not token:
         print(f"=== {slot}: {page_name} — SKIPPED (missing env credentials) ===")
-        return 0, 0, 0, False
+        return 0, 0, 0, ""
 
     print(f"=== {slot}: {page_name} (dry_run={dry_run}) ===")
     cutoff_ts = time.time() - (lookback_hours * 3600)
@@ -394,8 +407,9 @@ def process_page(
     )
     if err:
         print(f"  [ERR] videos fetch failed: {err}")
-        if code in {190, 368}:
-            return 0, 0, 1, True
+        scope = _stop_scope(code)
+        if scope:
+            return 0, 0, 1, scope
     else:
         for v in (videos or {}).get("data", []):
             if not v.get("published", True):
@@ -419,8 +433,9 @@ def process_page(
     )
     if err:
         print(f"  [ERR] published_posts fetch failed: {err}")
-        if code in {190, 368}:
-            return 0, 0, 1, True
+        scope = _stop_scope(code)
+        if scope:
+            return 0, 0, 1, scope
     else:
         for pt in (posts or {}).get("data", []):
             pt_id = pt.get("id")
@@ -431,7 +446,7 @@ def process_page(
 
     if not media_ids:
         print("  No posts/Reels with comments found.")
-        return 0, 0, 0, False
+        return 0, 0, 0, ""
 
     print(f"  Checking {len(media_ids)} post(s)/Reel(s) with comments...")
     replied = 0
@@ -458,8 +473,9 @@ def process_page(
         )
         if err:
             print(f"  [WARN] comments fetch failed on {obj_kind} {obj_id}: {err}")
-            if code in {190, 368}:
-                return replied, skipped, errors + 1, True
+            scope = _stop_scope(code)
+            if scope:
+                return replied, skipped, errors + 1, scope
             errors += 1
             continue
 
@@ -527,8 +543,9 @@ def process_page(
             if r_err:
                 print(f"  [ERR] reply failed on comment={cid}: {r_err}")
                 errors += 1
-                if r_code in {190, 368}:
-                    return replied, skipped, errors, True
+                scope = _stop_scope(r_code)
+                if scope:
+                    return replied, skipped, errors, scope
                 continue
 
             print(f"  [REPLIED] comment={cid} | \"{preview_in}\" -> \"{reply_text}\"")
@@ -541,7 +558,7 @@ def process_page(
             replied += 1
             time.sleep(1.5)  # Gentle pacing between replies
 
-    return replied, skipped, errors, False
+    return replied, skipped, errors, ""
 
 
 def post_first_comments_for_page(
@@ -553,13 +570,16 @@ def post_first_comments_for_page(
     all_secrets: list[str],
     dry_run: bool,
     max_first_comments: int = 10,
-) -> tuple[int, int, bool]:
+) -> tuple[int, int, str]:
     """Post each newly published video's pinned_comment as the Page's first engagement comment."""
     slot = page["slot"]
+    if not page.get("enabled", True):
+        return 0, 0, ""
+
     page_id = os.environ.get(page["page_id_env"], "").strip() or page.get("page_id", "")
     token = os.environ.get(page["token_env"], "").strip()
     if not page_id or not token:
-        return 0, 0, False
+        return 0, 0, ""
 
     first_map = state.setdefault("first_comments", {})
     now_ts = time.time()
@@ -592,8 +612,10 @@ def post_first_comments_for_page(
             secrets=all_secrets,
         )
         if err:
-            if code in {190, 368}:
-                return posted, errors + 1, True
+            scope = _stop_scope(code)
+            if scope:
+                print(f"  [ERR] first-comment check failed on {slot} video={vid_id}: {err}")
+                return posted, errors + 1, scope
             continue
         if not (vid_info or {}).get("published", False):
             continue
@@ -622,8 +644,9 @@ def post_first_comments_for_page(
         if p_err:
             print(f"  [ERR] first comment failed on video={vid_id}: {p_err}")
             errors += 1
-            if p_code in {190, 368}:
-                return posted, errors, True
+            scope = _stop_scope(p_code)
+            if scope:
+                return posted, errors, scope
             continue
 
         print(f"  [FIRST-COMMENT] video={vid_id} -> \"{comment_text[:70]}\"")
@@ -635,7 +658,7 @@ def post_first_comments_for_page(
         posted += 1
         time.sleep(1.5)
 
-    return posted, errors, False
+    return posted, errors, ""
 
 
 def main() -> int:
@@ -690,11 +713,14 @@ def main() -> int:
         total_errors += fc_errors
         if not args.dry_run:
             save_state(args.state, state)
-        if fc_stop:
-            print("[STOP] Halting due to critical Meta error during first-comment publishing.")
+        if fc_stop == "global":
+            print("[STOP] Halting due to Meta policy block (code 368) during first-comment publishing.")
             break
+        if fc_stop == "page":
+            print(f"[SKIP-PAGE] Skipping {page['slot']} after token/role error (code 190); continuing with remaining Pages.")
+            continue
 
-        replied, skipped, errors, stop_all = process_page(
+        replied, skipped, errors, stop_scope = process_page(
             session=session,
             base=base,
             page=page,
@@ -710,9 +736,12 @@ def main() -> int:
         total_errors += errors
         if not args.dry_run:
             save_state(args.state, state)
-        if stop_all:
-            print("[STOP] Halting due to critical Meta error (190 token invalid or 368 policy block).")
+        if stop_scope == "global":
+            print("[STOP] Halting due to Meta policy block (code 368).")
             break
+        if stop_scope == "page":
+            print(f"[SKIP-PAGE] {page['slot']} hit token/role error (code 190); continuing with remaining Pages.")
+            continue
 
     print(
         f"\nSummary: first_comments={total_first_comments}, replied={total_replied}, skipped={total_skipped}, "
