@@ -1,6 +1,7 @@
 # Secrets & local env files (NEVER commit!)
 *.env
 .env.*
+!.env.example
 meta_fb_secrets.env
 config/secrets.*
 credentials*.json
