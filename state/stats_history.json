@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T21:23:27Z",
+  "updated_at": "2026-12-31T01:30:18Z",
   "points": [
     {
       "t": "2026-12-26T09:57:57Z",
@@ -130,6 +130,15 @@
     },
     {
       "t": "2026-12-30T21:23:27Z",
+      "followers": null,
+      "likes": null,
+      "uploaded": null,
+      "scheduled": null,
+      "connected": 0,
+      "pages": {}
+    },
+    {
+      "t": "2026-12-31T01:30:18Z",
       "followers": null,
       "likes": null,
       "uploaded": null,
