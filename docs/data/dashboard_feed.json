@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T01:30:18Z",
+  "generated_at": "2026-12-31T06:45:25Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -8,7 +8,19 @@
     "video_scheduler": "Twice daily (08:00 & 20:00 IST)",
     "comment_agent": "Every 15 minutes"
   },
-  "pages_meta": [],
+  "pages_meta": [
+    {
+      "slot": "auto_1610582178794263",
+      "name": "NES Beats",
+      "page_id": "1610582178794263",
+      "enabled": true,
+      "auto_discovered": true,
+      "default_type": "reel",
+      "schedule_times": [],
+      "schedule_times_note": "",
+      "page_url": "https://www.facebook.com/1610582178794263"
+    }
+  ],
   "queue_summary": {
     "total_logged": 0,
     "upcoming_count": 0,
@@ -26,7 +38,7 @@
   "discovery": {
     "mode": "user_token",
     "status": "ok",
-    "discovered_count": 0,
+    "discovered_count": 1,
     "removed_count": 5
   }
 }

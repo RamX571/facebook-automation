@@ -1,25 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T01:30:18Z",
+  "generated_at": "2026-12-31T06:45:24Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
   "source": "meta_graph_api",
   "totals": {
-    "configured_pages": 0,
-    "connected_pages": 0,
-    "followers_count": null,
-    "likes_count": null,
-    "videos_uploaded": null,
-    "videos_scheduled": null,
+    "configured_pages": 1,
+    "connected_pages": 1,
+    "followers_count": 0,
+    "likes_count": 0,
+    "videos_uploaded": 0,
+    "videos_scheduled": 0,
     "next_post_at": null,
     "next_post_page": null
   },
-  "pages": [],
+  "pages": [
+    {
+      "slot": "auto_1610582178794263",
+      "name": "NES Beats",
+      "page_id": "1610582178794263",
+      "enabled": true,
+      "auto_discovered": true,
+      "status": "ok",
+      "username": "nes.beats.2026",
+      "category": "Digital creator",
+      "page_url": "https://www.facebook.com/1610582178794263",
+      "followers_count": 0,
+      "likes_count": 0,
+      "videos_uploaded": 0,
+      "videos_scheduled": 0,
+      "next_post_at": null,
+      "schedule_times": [],
+      "error": null,
+      "field_errors": {}
+    }
+  ],
   "discovery": {
     "mode": "user_token",
     "status": "ok",
-    "discovered_count": 0,
+    "discovered_count": 1,
     "removed_count": 5,
     "error": null
   }
