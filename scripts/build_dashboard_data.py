@@ -435,7 +435,19 @@ def build_all(
     write_json_atomic(history_path, history_payload)
     out_dir.mkdir(parents=True, exist_ok=True)
     if isinstance(stats, dict) and stats:
-        write_json_atomic(out_dir / "page_stats.json", stats)
+        # Deleted/deactivated Pages must never be shown on the dashboard:
+        # drop removed_pages entirely and keep only live, enabled Pages.
+        public_stats = dict(stats)
+        public_stats.pop("removed_pages", None)
+        if isinstance(public_stats.get("pages"), list):
+            public_stats["pages"] = [
+                pg for pg in public_stats["pages"]
+                if isinstance(pg, dict)
+                and pg.get("enabled", True)
+                and str(pg.get("status") or "").lower() not in {"deleted", "deactivated", "removed", "unavailable"}
+                and not pg.get("deleted")
+            ]
+        write_json_atomic(out_dir / "page_stats.json", public_stats)
     write_json_atomic(out_dir / "stats_history.json", history_payload)
     write_json_atomic(out_dir / "dashboard_feed.json", feed_payload)
 

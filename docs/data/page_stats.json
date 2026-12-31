@@ -22,42 +22,5 @@
     "discovered_count": 0,
     "removed_count": 5,
     "error": null
-  },
-  "removed_pages": [
-    {
-      "slot": "page1",
-      "name": "BlinkShift",
-      "page_id": "1559876567189510",
-      "reason": "not_in_account_access",
-      "error": "Page no longer returned by /me/accounts (deleted or access removed)."
-    },
-    {
-      "slot": "page2",
-      "name": "FlipSide Frames",
-      "page_id": "1401617123045294",
-      "reason": "not_in_account_access",
-      "error": "Page no longer returned by /me/accounts (deleted or access removed)."
-    },
-    {
-      "slot": "page3",
-      "name": "PauseLock USA",
-      "page_id": "1434761316397045",
-      "reason": "not_in_account_access",
-      "error": "Page no longer returned by /me/accounts (deleted or access removed)."
-    },
-    {
-      "slot": "page4",
-      "name": "Elena",
-      "page_id": "1498068426721790",
-      "reason": "not_in_account_access",
-      "error": "Page no longer returned by /me/accounts (deleted or access removed)."
-    },
-    {
-      "slot": "page5",
-      "name": "Que Doc",
-      "page_id": "1496423673554416",
-      "reason": "not_in_account_access",
-      "error": "Page no longer returned by /me/accounts (deleted or access removed)."
-    }
-  ]
+  }
 }
