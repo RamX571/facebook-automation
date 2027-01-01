@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T18:39:55Z",
+  "generated_at": "2027-01-01T21:58:26Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -25,8 +25,8 @@
   ],
   "queue_summary": {
     "total_logged": 1,
-    "upcoming_count": 1,
-    "published_logged_count": 0,
+    "upcoming_count": 0,
+    "published_logged_count": 1,
     "thumbnail_uploaded_count": 1,
     "by_type": {
       "reel": 1
@@ -43,14 +43,27 @@
       "scheduled_publish_time": 1798831800,
       "scheduled_time_local": "2027-01-02T01:00:00+05:30",
       "thumbnail_status": "uploaded",
-      "is_future": true
+      "is_future": false
     }
   ],
   "engagement": {
     "replies_total": 0,
-    "first_comments_total": 0,
-    "by_page": {},
-    "recent_activity": []
+    "first_comments_total": 1,
+    "by_page": {
+      "page6": {
+        "replies": 0,
+        "first_comments": 1
+      }
+    },
+    "recent_activity": [
+      {
+        "kind": "first_comment",
+        "slot": "page6",
+        "page_name": "NES Beats",
+        "at": "2027-01-01T21:58:24.580971+00:00",
+        "preview": "Team Lion 🦁 or Team Buffalo 🐃 — vote below! Tomorrow: Crocodile vs Wildebeest 🐊"
+      }
+    ]
   },
   "discovery": {
     "mode": "user_token",
