@@ -296,6 +296,28 @@ PAGE_REPLY_BANK: dict[str, dict[str, list[str]]] = {
             "Appreciate you watching! Always good to stay informed — feel free to share this with someone who needs to hear it. ✨",
         ],
     },
+    "page6": {
+        "question": [
+            "Great question! Every matchup comes down to power, speed, and instinct. Which wild battle should we drop next? 🔥",
+            "Solid pick to ask about! Nature never plays fair — who do you think has the edge in a rematch? 👀",
+        ],
+        "praise": [
+            "Glad that showdown hit hard! Follow for a brand-new wild battle every single day. 🔥",
+            "Appreciate you watching! Which two predators or survivors do you want to see face off next? 🦁",
+        ],
+        "nostalgia_agree": [
+            "100%! You can never count out the defender in the wild — one counterattack flips everything. 💪",
+            "Facts! Raw instinct wins fights nobody expects. Drop tomorrow's matchup idea below! 🔥",
+        ],
+        "emoji": [
+            "Appreciate the hype! Drop your pick for the next wild showdown! 🔥",
+            "Thanks for watching! New animal battle dropping daily. 👀",
+        ],
+        "general": [
+            "Love the energy! Who were you rooting for in this battle — drop your team below! 🔥",
+            "Thanks for jumping in! Suggest our next wild face-off in the comments. 🦁",
+        ],
+    },
 }
 
 DEFAULT_REPLIES = {
@@ -754,14 +776,40 @@ def main() -> int:
     session = requests.Session()
 
     live_page_ids: set[str] | None = None
+    live_page_tokens: dict[str, str] = {}
     if user_token:
-        live_page_ids, disc_err = page_cleanup.fetch_live_page_ids(
-            session, base, user_token, secrets=all_secrets
-        )
+        next_url: str | None = f"{base}/me/accounts"
+        next_params: dict[str, Any] | None = {
+            "fields": "id,access_token",
+            "limit": 100,
+            "access_token": user_token,
+        }
+        disc_err: str | None = None
+        found_ids: set[str] = set()
+        for _ in range(10):
+            if not next_url:
+                break
+            body, _, err = api_request(session, "GET", next_url, params=next_params or {}, secrets=all_secrets)
+            if err:
+                disc_err = err
+                break
+            for row in ((body or {}).get("data") or []):
+                if isinstance(row, dict):
+                    pid = str(row.get("id") or "").strip()
+                    if pid:
+                        found_ids.add(pid)
+                        ptok = str(row.get("access_token") or "").strip()
+                        if ptok:
+                            live_page_tokens[pid] = ptok
+                            all_secrets.append(ptok)
+            nxt = ((body or {}).get("paging") or {}).get("next") if isinstance(body, dict) else None
+            next_url = str(nxt) if nxt else None
+            next_params = None
         if disc_err:
             print(f"[warn] /me/accounts check failed in comment agent (continuing with per-Page checks): {disc_err}")
         else:
-            print(f"[DISCOVERY] /me/accounts ok: {len(live_page_ids or set())} live Page(s).")
+            live_page_ids = found_ids
+            print(f"[DISCOVERY] /me/accounts ok: {len(live_page_ids)} live Page(s).")
 
     now_ist = datetime.now(timezone.utc).astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
     print(f"# Facebook Auto Comment Reply Agent ({now_ist})")
@@ -775,8 +823,16 @@ def main() -> int:
 
     for page in pages:
         slot = str(page.get("slot") or "").strip()
+        if not page.get("enabled", True):
+            print(f"=== {slot}: {page.get('name', slot)} — SKIPPED (disabled in config) ===")
+            continue
         page_id = os.environ.get(str(page.get("page_id_env") or ""), "").strip() or str(page.get("page_id") or "").strip()
-        token = os.environ.get(str(page.get("token_env") or ""), "").strip()
+        token_env = str(page.get("token_env") or "")
+        token = os.environ.get(token_env, "").strip()
+        if not token and page_id and page_id in live_page_tokens:
+            token = live_page_tokens[page_id]
+            os.environ[token_env] = token
+            print(f"[auth] Resolved live Page token in-memory for {slot} ({page.get('name', slot)}) via /me/accounts.")
 
         if live_page_ids is not None and page_id and page_id not in live_page_ids:
             _purge_deleted_page_in_agent(
@@ -786,7 +842,7 @@ def main() -> int:
             total_removed += 1
             continue
 
-        if page.get("enabled", True) and page_id and token:
+        if page_id and token:
             _, p_code, p_err = api_request(
                 session,
                 "GET",

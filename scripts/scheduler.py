@@ -232,7 +232,7 @@ def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[P
                 slot=item["slot"],
                 page_id_env=page_id_env,
                 token_env=token_env,
-                page_id=os.environ.get(page_id_env, "").strip(),
+                page_id=os.environ.get(page_id_env, "").strip() or str(item.get("page_id") or "").strip(),
                 token=os.environ.get(token_env, "").strip(),
                 name=(os.environ.get(name_env, "").strip() if name_env else "") or item.get("name", ""),
                 default_type=item.get("default_type", data.get("default_type", "auto")).lower(),
@@ -244,6 +244,77 @@ def load_config(config_path: Path | None = None) -> tuple[dict[str, Any], list[P
             )
         )
     return data, pages
+
+
+def resolve_missing_page_tokens_from_user_token(
+    pages: list[PageConfig],
+    graph_version: str,
+    user_token: str,
+    app_secret: str = "",
+    session: Any | None = None,
+) -> list[PageConfig]:
+    """Fill missing tokens for enabled Pages in-memory via GET /me/accounts using FB_USER_TOKEN."""
+    tok = (user_token or "").strip()
+    if not tok or not any(p.enabled and p.page_id and not p.token for p in pages):
+        return pages
+    if session is None:
+        import requests
+        session = requests.Session()
+    hide = [tok, app_secret]
+    by_id: dict[str, str] = {}
+    next_url: str | None = f"https://graph.facebook.com/{graph_version}/me/accounts"
+    next_params: dict[str, Any] | None = {
+        "fields": "id,name,access_token",
+        "limit": 100,
+        "access_token": tok,
+    }
+    for _ in range(10):
+        if not next_url:
+            break
+        try:
+            resp = session.get(next_url, params=next_params or {}, timeout=30)
+            body = resp.json() if resp.content else {}
+            if resp.status_code >= 400 or (isinstance(body, dict) and "error" in body):
+                err = body.get("error", {}) if isinstance(body, dict) else {}
+                msg = redact_secrets(str(err.get("message") or resp.text), hide)
+                print(f"[warn] Could not resolve missing Page tokens via /me/accounts: HTTP {resp.status_code} (code={err.get('code')}): {msg}")
+                return pages
+            for row in (body.get("data") or []):
+                if isinstance(row, dict):
+                    pid = str(row.get("id") or "").strip()
+                    ptok = str(row.get("access_token") or "").strip()
+                    if pid and ptok:
+                        by_id[pid] = ptok
+            nxt = ((body.get("paging") or {}).get("next")) if isinstance(body, dict) else None
+            next_url = str(nxt) if nxt else None
+            next_params = None
+        except Exception as exc:
+            print(f"[warn] Could not resolve missing Page tokens via /me/accounts: {redact_secrets(str(exc), hide)}")
+            return pages
+
+    updated: list[PageConfig] = []
+    for p in pages:
+        if p.enabled and p.page_id and not p.token and p.page_id in by_id:
+            print(f"[auth] Resolved live Page token in-memory for {p.slot} ({p.name}) via /me/accounts.")
+            updated.append(
+                PageConfig(
+                    slot=p.slot,
+                    page_id_env=p.page_id_env,
+                    token_env=p.token_env,
+                    page_id=p.page_id,
+                    token=by_id[p.page_id],
+                    name=p.name,
+                    default_type=p.default_type,
+                    enabled=p.enabled,
+                    export_folder_id=p.export_folder_id,
+                    schedule_times=list(p.schedule_times),
+                    move_to_done=p.move_to_done,
+                    start_from_video=p.start_from_video,
+                )
+            )
+        else:
+            updated.append(p)
+    return updated
 
 
 def resolve_target_pages(raw_target: Any, configured_pages: list[PageConfig]) -> list[str]:
@@ -578,6 +649,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             sections = numbered_sections
 
     title = ""
+    h1_title = ""
     yt_inline_title = ""
     fb_title = ""
     description = ""
@@ -586,6 +658,17 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
     pinned_comment = ""
     hashtag_pool: list[str] = []
     scheduled_time = ""
+
+    generic_h1_words = ("metadata", "upload guide", "instructions", "checklist", "daily plan", "schedule", "video plan")
+    for line in normalized.split("\n"):
+        if line.strip().startswith("```"):
+            break
+        m_h1 = re.match(r"^#\s+(.+?)\s*$", line)
+        if m_h1:
+            candidate = unescape_google_markdown(m_h1.group(1)).replace("**", "").strip()
+            if candidate and not any(w in candidate.lower() for w in generic_h1_words):
+                h1_title = candidate
+            break
 
     def _clean_title_line(raw_title: str) -> str:
         t = unescape_google_markdown(raw_title).strip()
@@ -687,6 +770,8 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
         title = fb_title.strip()
     elif not title and yt_inline_title:
         title = yt_inline_title.strip()
+    elif not title and h1_title:
+        title = h1_title.strip()
 
     if fb_description and re.match(r"^same\b.*\binstagram\b", fb_description, flags=re.IGNORECASE):
         fb_description = ig_description or description
@@ -1405,7 +1490,9 @@ def _summarize_media_item(item: dict[str, Any]) -> str:
 
 
 def run_check_tokens(meta: MetaGraphClient, pages: list[PageConfig]) -> int:
-    active = [p for p in pages if p.page_id and p.token]
+    active = [p for p in pages if p.enabled and p.page_id and p.token]
+    if not active:
+        active = [p for p in pages if p.page_id and p.token]
     if not active:
         print("No Facebook Page credentials configured (FB_PAGE_*_ID / FB_PAGE_*_TOKEN).")
         return 1
@@ -1758,6 +1845,11 @@ def main(argv: list[str] | None = None) -> int:
     graph_version = os.environ.get("GRAPH_API_VERSION", cfg.get("graph_api_version", DEFAULT_GRAPH_VERSION)).strip() or DEFAULT_GRAPH_VERSION
     app_id = os.environ.get("META_APP_ID", "")
     app_secret = os.environ.get("META_APP_SECRET", "")
+    user_token = os.environ.get("FB_USER_TOKEN", "").strip()
+    if user_token and not args.dry_run:
+        pages = resolve_missing_page_tokens_from_user_token(
+            pages, graph_version, user_token, app_secret=app_secret
+        )
 
     export_folder_id = os.environ.get("GDRIVE_EXPORT_FOLDER_ID", "").strip()
     done_folder_id = os.environ.get("GDRIVE_DONE_FOLDER_ID", "").strip()

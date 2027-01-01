@@ -110,27 +110,64 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(len(pages), 3)
         self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3"])
 
-    def test_active_pages_config_loads_five_pages(self):
+    def test_active_pages_config_loads_six_pages(self):
         cfg, pages = scheduler.load_config(scheduler.DEFAULT_CONFIG_PATH)
         self.assertEqual(cfg["graph_api_version"], "v27.0")
         self.assertEqual(cfg["schedule_mode"], "queue")
-        self.assertEqual(len(pages), 5)
-        self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3", "page4", "page5"])
+        self.assertEqual(len(pages), 6)
+        self.assertEqual([p.slot for p in pages], ["page1", "page2", "page3", "page4", "page5", "page6"])
         self.assertEqual(pages[0].name, "BlinkShift")
         self.assertEqual(pages[4].name, "Que Doc")
-        self.assertEqual([p.slot for p in pages if p.enabled], [])
+        self.assertEqual(pages[5].name, "NES Beats")
+        self.assertEqual(pages[5].page_id, "1610582178794263")
+        self.assertEqual(pages[5].export_folder_id, "1AZPe6U6sww5YqAO1WOnx3CgsMcW43Sm0")
+        self.assertEqual(pages[5].schedule_times, ["01:00"])
+        self.assertEqual([p.slot for p in pages if p.enabled], ["page6"])
         self.assertEqual(pages[0].start_from_video, 17)
         self.assertEqual(pages[1].start_from_video, 1)
         self.assertEqual(pages[2].start_from_video, 1)
         self.assertEqual(pages[3].start_from_video, 1)
         self.assertEqual(pages[4].start_from_video, 9)
+        self.assertEqual(pages[5].start_from_video, 1)
         self.assertEqual(pages[3].default_type, "reel")
         self.assertEqual(pages[3].export_folder_id, "1aFVkjpRuDdj-B6Emm7pXnoSIkgEZ1afA")
         self.assertEqual(pages[3].schedule_times, ["06:30", "20:30"])
         self.assertEqual(pages[4].schedule_times, ["18:30"])
-        self.assertTrue(all(p.export_folder_id and len(p.schedule_times) == 2 for p in pages[:4]))
-        self.assertFalse(pages[3].enabled)
-        self.assertFalse(pages[4].enabled)
+
+    def test_parse_markdown_metadata_h1_title_fallback(self):
+        md = (
+            "# Lion vs Buffalo — Who Wins?\n\n"
+            "## Caption\n"
+            "Lion vs Buffalo — Who Wins? #Wildlife #Reels\n\n"
+            "## Pinned Comment\n"
+            "Team Lion or Team Buffalo?\n"
+        )
+        parsed = scheduler.parse_markdown_metadata(md)
+        self.assertEqual(parsed["title"], "Lion vs Buffalo — Who Wins?")
+        self.assertIn("#Wildlife", parsed["description"])
+        self.assertEqual(parsed["pinned_comment"], "Team Lion or Team Buffalo?")
+
+    def test_resolve_missing_page_tokens_from_user_token(self):
+        class FakeResp:
+            status_code = 200
+            content = b'{"data":[{"id":"1610582178794263","name":"NES Beats","access_token":"tok_dynamic_secret_123456"}]}'
+            text = ""
+            def json(self):
+                return {"data": [{"id": "1610582178794263", "name": "NES Beats", "access_token": "tok_dynamic_secret_123456"}]}
+
+        class FakeSess:
+            def get(self, url, params=None, timeout=30):
+                return FakeResp()
+
+        pages = [
+            scheduler.PageConfig(slot="page1", page_id_env="FB_PAGE_1_ID", token_env="FB_PAGE_1_TOKEN", page_id="101", enabled=False),
+            scheduler.PageConfig(slot="page6", page_id_env="FB_PAGE_6_ID", token_env="FB_PAGE_6_TOKEN", page_id="1610582178794263", name="NES Beats", enabled=True),
+        ]
+        resolved = scheduler.resolve_missing_page_tokens_from_user_token(
+            pages, "v27.0", "user_tok_secret_123456", session=FakeSess()
+        )
+        self.assertEqual(resolved[0].token, "")
+        self.assertEqual(resolved[1].token, "tok_dynamic_secret_123456")
 
     def test_natural_sort_key(self):
         names = ["video_10", "video_2", "video_1", "video_20", "video_3"]

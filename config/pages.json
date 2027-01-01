@@ -92,17 +92,17 @@
     },
     {
       "slot": "page6",
-      "name": "nes.beats.2026",
+      "name": "NES Beats",
+      "page_id": "1610582178794263",
       "page_id_env": "FB_PAGE_6_ID",
       "token_env": "FB_PAGE_6_TOKEN",
       "name_env": "FB_PAGE_6_NAME",
-      "enabled": false,
-      "paused_reason": "Wild Combat USA page. Enable after adding FB_PAGE_6_ID, FB_PAGE_6_TOKEN and FB_PAGE_6_NAME GitHub secrets and sharing the Drive Export folder with the GitHub Actions service account. Scheduler fails a run for an enabled page missing its token, so this stays paused until secrets exist.",
+      "enabled": true,
       "export_folder_id": "1AZPe6U6sww5YqAO1WOnx3CgsMcW43Sm0",
       "default_type": "reel",
       "start_from_video": 1,
       "schedule_times": ["01:00"],
-      "schedule_times_note": "01:00 IST = 2:30 PM EST USA afternoon",
+      "schedule_times_note": "01:00 IST = 2:30 PM EST USA afternoon (Wild Combat daily Reel)",
       "move_to_done": false
     }
   ]

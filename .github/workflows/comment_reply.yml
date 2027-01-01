@@ -49,6 +49,9 @@ jobs:
       FB_PAGE_5_ID: ${{ secrets.FB_PAGE_5_ID }}
       FB_PAGE_5_TOKEN: ${{ secrets.FB_PAGE_5_TOKEN }}
       FB_PAGE_5_NAME: ${{ secrets.FB_PAGE_5_NAME }}
+      FB_PAGE_6_ID: ${{ secrets.FB_PAGE_6_ID }}
+      FB_PAGE_6_TOKEN: ${{ secrets.FB_PAGE_6_TOKEN }}
+      FB_PAGE_6_NAME: ${{ secrets.FB_PAGE_6_NAME }}
 
     steps:
       - name: Checkout repository
