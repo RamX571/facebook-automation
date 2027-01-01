@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T09:33:50Z",
+  "generated_at": "2027-01-01T09:34:29Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -10,25 +10,42 @@
   },
   "pages_meta": [
     {
-      "slot": "auto_1610582178794263",
+      "slot": "page6",
       "name": "NES Beats",
       "page_id": "1610582178794263",
       "enabled": true,
-      "auto_discovered": true,
+      "auto_discovered": false,
       "default_type": "reel",
-      "schedule_times": [],
+      "schedule_times": [
+        "01:00"
+      ],
       "schedule_times_note": "01:00 IST = 2:30 PM EST USA afternoon (Wild Combat daily Reel)",
       "page_url": "https://www.facebook.com/1610582178794263"
     }
   ],
   "queue_summary": {
-    "total_logged": 0,
-    "upcoming_count": 0,
+    "total_logged": 1,
+    "upcoming_count": 1,
     "published_logged_count": 0,
-    "thumbnail_uploaded_count": 0,
-    "by_type": {}
+    "thumbnail_uploaded_count": 1,
+    "by_type": {
+      "reel": 1
+    }
   },
-  "queue": [],
+  "queue": [
+    {
+      "slot": "page6",
+      "page_name": "NES Beats",
+      "title": "Lion vs Buffalo — Who Wins?",
+      "label": "video_1",
+      "video_type": "reel",
+      "fb_video_id": "942079558928871",
+      "scheduled_publish_time": 1798831800,
+      "scheduled_time_local": "2027-01-02T01:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    }
+  ],
   "engagement": {
     "replies_total": 0,
     "first_comments_total": 0,
@@ -38,7 +55,7 @@
   "discovery": {
     "mode": "user_token",
     "status": "ok",
-    "discovered_count": 1,
+    "discovered_count": 0,
     "removed_count": 5
   }
 }

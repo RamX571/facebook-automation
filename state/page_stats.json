@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T02:59:24Z",
+  "generated_at": "2027-01-01T09:34:27Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
@@ -11,17 +11,20 @@
     "followers_count": 0,
     "likes_count": 0,
     "videos_uploaded": 0,
-    "videos_scheduled": 0,
-    "next_post_at": null,
-    "next_post_page": null
+    "videos_scheduled": 1,
+    "next_post_at": "2027-01-01T19:30:00Z",
+    "next_post_page": {
+      "slot": "page6",
+      "name": "NES Beats"
+    }
   },
   "pages": [
     {
-      "slot": "auto_1610582178794263",
+      "slot": "page6",
       "name": "NES Beats",
       "page_id": "1610582178794263",
       "enabled": true,
-      "auto_discovered": true,
+      "auto_discovered": false,
       "status": "ok",
       "username": "nes.beats.2026",
       "category": "Digital creator",
@@ -29,9 +32,11 @@
       "followers_count": 0,
       "likes_count": 0,
       "videos_uploaded": 0,
-      "videos_scheduled": 0,
-      "next_post_at": null,
-      "schedule_times": [],
+      "videos_scheduled": 1,
+      "next_post_at": "2027-01-01T19:30:00Z",
+      "schedule_times": [
+        "01:00"
+      ],
       "error": null,
       "field_errors": {}
     }
@@ -39,7 +44,7 @@
   "discovery": {
     "mode": "user_token",
     "status": "ok",
-    "discovered_count": 1,
+    "discovered_count": 0,
     "removed_count": 5,
     "error": null
   },
