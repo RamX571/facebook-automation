@@ -89,6 +89,21 @@
       "schedule_times": ["18:30"],
       "schedule_times_note": "18:30 IST = Que Doc peak FB Reel slot per VIDEO_INDEX.md (Video 04 is 130s > 90s Reel cap; Video 08 Drive MP4 is corrupt)",
       "move_to_done": false
+    },
+    {
+      "slot": "page6",
+      "name": "nes.beats.2026",
+      "page_id_env": "FB_PAGE_6_ID",
+      "token_env": "FB_PAGE_6_TOKEN",
+      "name_env": "FB_PAGE_6_NAME",
+      "enabled": false,
+      "paused_reason": "Wild Combat USA page. Enable after adding FB_PAGE_6_ID, FB_PAGE_6_TOKEN and FB_PAGE_6_NAME GitHub secrets and sharing the Drive Export folder with the GitHub Actions service account. Scheduler fails a run for an enabled page missing its token, so this stays paused until secrets exist.",
+      "export_folder_id": "1MbL8Q-iqj-2Hh7wK8lOrBsqBfBDtcwBK",
+      "default_type": "reel",
+      "start_from_video": 1,
+      "schedule_times": ["01:00"],
+      "schedule_times_note": "01:00 IST = 2:30 PM EST USA afternoon",
+      "move_to_done": false
     }
   ]
 }
