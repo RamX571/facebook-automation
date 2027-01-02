@@ -1,0 +1,43 @@
+name: Check NES Beats Drive transfer
+on:
+  push:
+    branches: [drive-transfer-8bd90f]
+    paths: ['.github/workflows/drive-transfer.yml']
+permissions:
+  contents: read
+concurrency: drive-transfer-8bd90f
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pip install google-api-python-client google-auth
+      - name: Verify Drive access for page six
+        env:
+          SA: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python - <<'PY'
+          import os, json, sys, hashlib, logging, time, io
+          from google.oauth2.service_account import Credentials
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaIoBaseUpload, MediaIoBaseDownload
+          logging.disable(logging.CRITICAL)
+          def check(ok, message):
+              if not ok: sys.exit(message)
+          def digest(s):
+              return hashlib.sha256(s.encode()).hexdigest()
+          try:
+              page = next(p for p in json.load(open('config/pages.json'))['pages'] if p['slot']=='page6' and p['name']=='NES Beats')
+              folder = page['export_folder_id']
+              check(os.getenv('SA'), 'Missing Drive configuration')
+              creds = Credentials.from_service_account_info(json.loads(os.environ['SA']), scopes=['https://www.googleapis.com/auth/drive'])
+              api = build('drive','v3',credentials=creds,cache_discovery=False).files()
+              dest = api.get(fileId=folder, fields='name,capabilities(canEdit)').execute()
+              check(dest['name']=='Export','Unexpected folder')
+              print('Drive access verified', flush=True)
+          except Exception as e:
+              sys.exit('Drive error '+type(e).__name__+' '+str(getattr(e,'status_code','')))
+          PY
