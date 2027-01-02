@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     env:
       GRAPH_API_VERSION: "v27.0"
+      FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
       META_APP_ID: ${{ secrets.META_APP_ID }}
       META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
       META_BUSINESS_ID: ${{ secrets.META_BUSINESS_ID }}

@@ -78,16 +78,57 @@ def short_text(text: str | None, limit: int = 72) -> str:
     return (line[: limit - 1] + "…") if len(line) > limit else line
 
 
+def resolve_user_page_tokens(
+    session: requests.Session,
+    base: str,
+    user_token: str,
+    secrets: list[str],
+) -> dict[str, str]:
+    tok = (user_token or "").strip()
+    if not tok:
+        return {}
+    by_id: dict[str, str] = {}
+    next_url: str | None = f"{base}/me/accounts"
+    next_params: dict[str, Any] | None = {
+        "fields": "id,name,access_token",
+        "limit": 100,
+        "access_token": tok,
+    }
+    for _ in range(10):
+        if not next_url:
+            break
+        data, err = api_get(session, next_url, next_params or {}, secrets)
+        if err or not data:
+            print(f"[warn] /me/accounts token lookup failed: {err}")
+            break
+        for row in data.get("data") or []:
+            if isinstance(row, dict):
+                pid = str(row.get("id") or "").strip()
+                ptok = str(row.get("access_token") or "").strip()
+                if pid and ptok:
+                    by_id[pid] = ptok
+        nxt = (data.get("paging") or {}).get("next")
+        next_url = str(nxt) if nxt else None
+        next_params = None
+    return by_id
+
+
 def main() -> int:
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     version = os.environ.get("GRAPH_API_VERSION") or cfg.get("graph_api_version") or "v27.0"
     base = f"https://graph.facebook.com/{version}"
 
     pages = cfg.get("pages", [])
+    user_token = os.environ.get("FB_USER_TOKEN", "").strip()
     all_secrets = [os.environ.get(p["token_env"], "").strip() for p in pages]
-    all_secrets.append(os.environ.get("META_APP_SECRET", "").strip())
+    all_secrets.extend([user_token, os.environ.get("META_APP_SECRET", "").strip()])
 
     session = requests.Session()
+    me_tokens: dict[str, str] = {}
+    if user_token and any(p.get("enabled", True) and not os.environ.get(p["token_env"], "").strip() for p in pages):
+        me_tokens = resolve_user_page_tokens(session, base, user_token, all_secrets)
+        all_secrets.extend(me_tokens.values())
+
     now_ist = datetime.now(timezone.utc).astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
     print(f"# Live Facebook Page Analysis Report ({now_ist})")
     print(f"Graph API: `{version}` | Mode: read-only\n")
@@ -97,12 +138,18 @@ def main() -> int:
     for p in pages:
         slot = p["slot"]
         name_fallback = p.get("name", slot)
+        if not p.get("enabled", True):
+            print(f"## {slot}: {name_fallback} — SKIPPED (disabled in config)")
+            continue
         page_id = os.environ.get(p["page_id_env"], "").strip() or p.get("page_id", "")
-        token = os.environ.get(p["token_env"], "").strip()
+        token = os.environ.get(p["token_env"], "").strip() or me_tokens.get(page_id, "")
 
         if not page_id or not token:
             print(f"## {slot}: {name_fallback} — SKIPPED (missing env credentials)")
             continue
+
+        if not os.environ.get(p["token_env"], "").strip() and token:
+            print(f"[auth] Resolved live Page token in-memory for {slot} ({name_fallback}) via /me/accounts.")
 
         print(f"## {slot}: {name_fallback} (`{page_id}`)")
 
@@ -143,7 +190,7 @@ def main() -> int:
             f"{base}/{page_id}/videos",
             {
                 "fields": (
-                    "id,title,description,created_time,length,published,views,"
+                    "id,title,description,created_time,length,published,views,permalink_url,privacy,status,"
                     "likes.summary(true).limit(0),comments.summary(true).limit(0)"
                 ),
                 "limit": 50,
@@ -226,15 +273,39 @@ def main() -> int:
         if pub_sorted:
             print(f"- **Recent Published Videos/Reels (top 15):**")
             for v in pub_sorted[:15]:
+                vid_id = v.get("id")
                 views = int(v.get("views") or 0)
                 likes = safe_summary_count(v.get("likes"))
                 comments = safe_summary_count(v.get("comments"))
                 length = float(v.get("length") or 0)
+                priv = (v.get("privacy") or {}).get("value") or "-"
+                st = (v.get("status") or {}).get("video_status") or "-"
+                perm = v.get("permalink_url") or ""
+                url = f"https://www.facebook.com{perm}" if perm.startswith("/") else perm
                 label = v.get("title") or v.get("description") or ""
                 print(
-                    f"  - `{v.get('id')}` | {fmt_ist(v.get('created_time'))} | "
-                    f"{length:.0f}s | views={views} likes={likes} comments={comments} | {short_text(label)}"
+                    f"  - `{vid_id}` | {fmt_ist(v.get('created_time'))} | "
+                    f"{length:.0f}s | views={views} likes={likes} comments={comments} "
+                    f"priv={priv} status={st} | {url} | {short_text(label)}"
                 )
+                vi_data, vi_err = api_get(
+                    session,
+                    f"{base}/{vid_id}/video_insights",
+                    {
+                        "metric": "total_video_views,blue_reels_play_count,fb_reels_total_plays,fb_reels_replay_count",
+                        "access_token": token,
+                    },
+                    all_secrets,
+                )
+                if vi_err:
+                    print(f"    - video_insights: unavailable ({vi_err})")
+                else:
+                    vi_map = {}
+                    for m in (vi_data or {}).get("data", []):
+                        vals = m.get("values") or []
+                        vi_map[m.get("name", "?")] = vals[-1].get("value") if vals else None
+                    if vi_map:
+                        print(f"    - video_insights: {json.dumps(vi_map)}")
 
         # Print top published posts if any have engagement
         if posts:
