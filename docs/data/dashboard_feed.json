@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T14:11:03Z",
+  "generated_at": "2027-01-02T14:39:59Z",
   "timezone": "Asia/Kolkata",
   "graph_api_version": "v27.0",
   "schedule_cadence": {
@@ -24,15 +24,27 @@
     }
   ],
   "queue_summary": {
-    "total_logged": 1,
-    "upcoming_count": 0,
+    "total_logged": 2,
+    "upcoming_count": 1,
     "published_logged_count": 1,
-    "thumbnail_uploaded_count": 1,
+    "thumbnail_uploaded_count": 2,
     "by_type": {
-      "reel": 1
+      "reel": 2
     }
   },
   "queue": [
+    {
+      "slot": "page6",
+      "page_name": "NES Beats",
+      "title": "Crocodile vs Wildebeest — Who Wins?",
+      "label": "video_2",
+      "video_type": "reel",
+      "fb_video_id": "2268414440406179",
+      "scheduled_publish_time": 1798918200,
+      "scheduled_time_local": "2027-01-03T01:00:00+05:30",
+      "thumbnail_status": "uploaded",
+      "is_future": true
+    },
     {
       "slot": "page6",
       "page_name": "NES Beats",
