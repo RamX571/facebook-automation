@@ -1,4 +1,4 @@
-name: Check NES Beats Drive transfer
+name: Assemble original video in NES Beats Drive archive
 on:
   push:
     branches: [drive-transfer-8bd90f]
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m pip install google-api-python-client google-auth cryptography
+      - run: python -m pip install google-api-python-client google-auth
       - name: Verify Drive access for page six
         env:
           SA: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
@@ -34,22 +34,34 @@ jobs:
               folder = page['export_folder_id']
               check(os.getenv('SA'), 'Missing Drive configuration')
               creds = Credentials.from_service_account_info(json.loads(os.environ['SA']), scopes=['https://www.googleapis.com/auth/drive'])
-              service = build('drive','v3',credentials=creds,cache_discovery=False)
-              api = service.files()
+              api = build('drive','v3',credentials=creds,cache_discovery=False).files()
               dest = api.get(fileId=folder, fields='name,capabilities(canEdit)').execute()
               check(dest['name']=='Export','Unexpected folder')
               print('Drive access verified', flush=True)
-              if not dest['capabilities']['canEdit']:
-                  import base64
-                  from cryptography.hazmat.primitives import hashes, serialization
-                  from cryptography.hazmat.primitives.asymmetric import padding
-                  address = service.about().get(fields='user(emailAddress)').execute()['user']['emailAddress']
-                  check(address.endswith('.iam.gserviceaccount.com'), 'Unexpected account type')
-                  key = serialization.load_der_public_key(base64.b64decode('MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp4gs66Z84C2/sr/hSA+osfWviltEiIw1Lv43fXHpW98Zr3AupZmdIGLAHIGqp5GcXdlUi0jPKRf9GfaZsB49Pt7C4kIXvDg1NL1uJ3g9YJUeBrKw97j4cTXSBgA5jOfD3SvXOt3BFBw6cuA1iCHwRl1laO9mZ5bDwFE/81GNoWmntz5wzzQ9S6hhxvyhEoESaraKeeH18kvLQxxcy3nJITN1htdm+C1XcGQpuFxPxSbSNUQsRKDp3gIXb0Y8C37cOFQuR7Vmp7eZKR9F44tYvWuZs5NyIhXKU//lGg+XkWOewqIlS9xTgu4j9W+wePlK7gSMSnqS02JxdrJCLK3bxwIDAQAB'))
-                  sealed = key.encrypt(address.encode(),padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None))
-                  print('Drive sharing recipient (encrypted): '+base64.b64encode(sealed).decode())
-              else:
-                  print('Drive access includes edit')
+              def find(name, fingerprint):
+                  files = api.list(q=f"name='{name}' and trashed=false",fields='files(id,parents,size,capabilities(canEdit))').execute()['files']
+                  found = [f for f in files if digest(f['id'])==fingerprint]
+                  check(len(found)==1, 'Transfer check failed for '+name)
+                  return found[0]
+              target = find('transfer-8bd90f.pending','a17d0e106ae56ff11cb055c005b911e97f70bad8d9c853383f454f4f6563d3a3')
+              check(target['capabilities']['canEdit'] and int(target['size'])==29,'Transfer check pending file')
+              dest_id = (target.get('parents') or [None])[0]
+              check(not dest_id or digest(dest_id)=='ebd495eb830cbf539f64a42c9c3046f197d9593d7cc562f3425fedd5028c0788','Transfer check archive')
+              stream = io.BytesIO()
+              for n,fp in enumerate(['5203f6582ca394f2b590ee79e99a4eafcfe7cb1b43f7b7520914f1e5ee25e21a','0d2414c292a5cf8afda2f3b31fec669a63bfc21057cdef7e8ee40c1d44943e84'],1):
+                  part = find(f'transfer-8bd90f-{n}.part',fp)
+                  check(int(part['size']) in (62914560,55204162), 'Transfer check size')
+                  reader = MediaIoBaseDownload(stream,api.get_media(fileId=part['id']),chunksize=8388608)
+                  done = False
+                  while not done:
+                      _,done = reader.next_chunk(num_retries=3)
+              sha = hashlib.sha256(stream.getbuffer()).hexdigest()
+              check(digest(sha)=='9396d1d24ebc3d24b141f7ca6b4ce3f581cc3131a28aeec3d0fefb10fc0fece5','Transfer check original')
+              stream.seek(0)
+              media = MediaIoBaseUpload(stream,mimetype='video/mp4',chunksize=8388608,resumable=True)
+              result = api.update(fileId=target['id'],body={'mimeType':'video/mp4'},media_body=media,fields='size,sha256Checksum').execute(num_retries=3)
+              check(result['sha256Checksum']==sha and int(result['size'])==118118722,'Transfer check uploaded file')
+              print('Original verified in Drive')
           except Exception as e:
               sys.exit('Drive error '+type(e).__name__+' '+str(getattr(e,'status_code','')))
           PY
