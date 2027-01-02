@@ -648,6 +648,45 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
         if any(h for h, _ in numbered_sections):
             sections = numbered_sections
 
+    colon_pattern = re.compile(
+        r"^\s*(?:\*\*)?"
+        r"("
+        r"(?:Viral\s+|Primary\s+|Facebook\s+|Reel\s+|Plain-Text\s+|Ready-to-Copy\s+)?Titles?"
+        r"|(?:Facebook\s+|Reel\s+|Social\s+|Copy-Box\s+|Ready-to-Copy\s+)?Captions?"
+        r"|Descriptions?"
+        r"|Pinned\s+(?:First\s+)?Comments?"
+        r"|(?:[0-9]+-Tier\s+)?(?:USA\s+)?Hashtags?(?:\s+Matrix)?"
+        r"|Schedule"
+        r"|Topic"
+        r"|Video"
+        r")"
+        r"(?:\*\*)?\s*:\s*(.*)$",
+        flags=re.IGNORECASE,
+    )
+    expanded_sections: list[tuple[str, str]] = []
+    for heading, body in sections:
+        h_low = heading.lower()
+        is_known_heading = any(
+            k in h_low for k in ("title", "caption", "description", "pinned", "hashtag", "facebook", "instagram", "youtube", "schedule")
+        )
+        body_has_colon = any(colon_pattern.match(l.strip()) for l in body.split("\n"))
+        if not is_known_heading and body_has_colon:
+            cur_h = heading
+            cur_b: list[str] = []
+            for line in body.split("\n"):
+                m_c = colon_pattern.match(line.strip())
+                if m_c:
+                    expanded_sections.append((cur_h, "\n".join(cur_b)))
+                    cur_h = m_c.group(1).strip()
+                    rest = m_c.group(2).strip()
+                    cur_b = [rest] if rest else []
+                else:
+                    cur_b.append(line)
+            expanded_sections.append((cur_h, "\n".join(cur_b)))
+        else:
+            expanded_sections.append((heading, body))
+    sections = expanded_sections
+
     title = ""
     h1_title = ""
     yt_inline_title = ""
@@ -763,7 +802,7 @@ def parse_markdown_metadata(md_text: str, fallback_title: str = "") -> dict[str,
             for tag in re.findall(r"#[A-Za-z0-9_]+", unescape_google_markdown(body)):
                 if tag.lower() not in {existing.lower() for existing in hashtag_pool}:
                     hashtag_pool.append(tag)
-        elif not scheduled_time and "scheduled_time" in h_low:
+        elif not scheduled_time and ("scheduled_time" in h_low or h_low == "schedule"):
             scheduled_time = _clean_metadata_block(body)
 
     if fb_title:
@@ -1660,7 +1699,7 @@ def run_per_page_queue(
 
                 sub_name = (subfolder.get("name") or "").strip()
                 num_match = re.match(r"^video[\s_-]*(\d+)(?:\b|[_-])", sub_name, flags=re.IGNORECASE)
-                if num_match and int(num_match.group(1)) < page.start_from_video:
+                if not num_match or int(num_match.group(1)) < page.start_from_video:
                     continue
 
                 sub_files = drive.list_folder(subfolder["id"])

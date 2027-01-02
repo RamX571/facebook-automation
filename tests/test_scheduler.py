@@ -285,6 +285,22 @@ class SchedulerHelpersTest(unittest.TestCase):
         self.assertEqual(m8["description"], "Verified case summary.\n\n#hindifacts #healthfacts")
         self.assertEqual(m8["pinned_comment"], "Gas or Electric?")
 
+        p6_colon_metadata = (
+            "# Crocodile vs Wildebeest — River Ambush! 🐊\n\n"
+            "Title: Crocodile vs Wildebeest — Who Wins?\n\n"
+            "Caption:\n"
+            "A giant Nile crocodile explodes from the river!\n\n"
+            "#WildCombat #CrocodileVsWildebeest\n\n"
+            "Pinned comment:\n"
+            "Next battle: Golden Eagle vs Snake 🦅🐍 — who should win?\n\n"
+            "Schedule: 01:00 IST\n"
+        )
+        m9 = scheduler.parse_markdown_metadata(p6_colon_metadata)
+        self.assertEqual(m9["title"], "Crocodile vs Wildebeest — Who Wins?")
+        self.assertEqual(m9["description"], "A giant Nile crocodile explodes from the river!\n\n#WildCombat #CrocodileVsWildebeest")
+        self.assertEqual(m9["pinned_comment"], "Next battle: Golden Eagle vs Snake 🦅🐍 — who should win?")
+        self.assertEqual(m9["scheduled_time"], "01:00 IST")
+
     def test_select_video_and_thumbnail(self):
         folder_files = [
             {"id": "v_old", "name": "final_v3_2piece.mp4", "mimeType": "video/mp4"},
