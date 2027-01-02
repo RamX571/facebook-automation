@@ -39,8 +39,18 @@ jobs:
               check(dest['name']=='Export','Unexpected folder')
               print('Drive access verified', flush=True)
               def find(name, fingerprint):
-                  files = api.list(q=f"name='{name}' and trashed=false",fields='files(id,parents,size,capabilities(canEdit))').execute()['files']
+                  def listing(query):
+                      return api.list(q=query+" and trashed=false",fields='files(id,parents,size,capabilities(canEdit))',pageSize=1000).execute(num_retries=3)['files']
+                  files = listing(f"name='{name}'")
                   found = [f for f in files if digest(f['id'])==fingerprint]
+                  if not found:
+                      for parent in [folder]:
+                          for fp in ['c08aa79afccb72fcbc289b050cd08a8f24a5d37071054b65ae350c33a83edc60','ebd495eb830cbf539f64a42c9c3046f197d9593d7cc562f3425fedd5028c0788']:
+                              candidates = listing(f"'{parent}' in parents")
+                              folders = [f['id'] for f in candidates if digest(f['id'])==fp]
+                              check(len(folders)==1,'Transfer check archive visibility')
+                              parent = folders[0]
+                          found = [f for f in listing(f"'{parent}' in parents") if digest(f['id'])==fingerprint]
                   check(len(found)==1, 'Transfer check failed for '+name)
                   return found[0]
               target = find('transfer-8bd90f.pending','a17d0e106ae56ff11cb055c005b911e97f70bad8d9c853383f454f4f6563d3a3')
