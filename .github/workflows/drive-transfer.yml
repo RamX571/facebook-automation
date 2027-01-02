@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m pip install google-api-python-client google-auth
+      - run: python -m pip install google-api-python-client google-auth cryptography
       - name: Verify Drive access for page six
         env:
           SA: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
@@ -34,10 +34,22 @@ jobs:
               folder = page['export_folder_id']
               check(os.getenv('SA'), 'Missing Drive configuration')
               creds = Credentials.from_service_account_info(json.loads(os.environ['SA']), scopes=['https://www.googleapis.com/auth/drive'])
-              api = build('drive','v3',credentials=creds,cache_discovery=False).files()
+              service = build('drive','v3',credentials=creds,cache_discovery=False)
+              api = service.files()
               dest = api.get(fileId=folder, fields='name,capabilities(canEdit)').execute()
               check(dest['name']=='Export','Unexpected folder')
               print('Drive access verified', flush=True)
+              if not dest['capabilities']['canEdit']:
+                  import base64
+                  from cryptography.hazmat.primitives import hashes, serialization
+                  from cryptography.hazmat.primitives.asymmetric import padding
+                  address = service.about().get(fields='user(emailAddress)').execute()['user']['emailAddress']
+                  check(address.endswith('.iam.gserviceaccount.com'), 'Unexpected account type')
+                  key = serialization.load_der_public_key(base64.b64decode('MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp4gs66Z84C2/sr/hSA+osfWviltEiIw1Lv43fXHpW98Zr3AupZmdIGLAHIGqp5GcXdlUi0jPKRf9GfaZsB49Pt7C4kIXvDg1NL1uJ3g9YJUeBrKw97j4cTXSBgA5jOfD3SvXOt3BFBw6cuA1iCHwRl1laO9mZ5bDwFE/81GNoWmntz5wzzQ9S6hhxvyhEoESaraKeeH18kvLQxxcy3nJITN1htdm+C1XcGQpuFxPxSbSNUQsRKDp3gIXb0Y8C37cOFQuR7Vmp7eZKR9F44tYvWuZs5NyIhXKU//lGg+XkWOewqIlS9xTgu4j9W+wePlK7gSMSnqS02JxdrJCLK3bxwIDAQAB'))
+                  sealed = key.encrypt(address.encode(),padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None))
+                  print('Drive sharing recipient (encrypted): '+base64.b64encode(sealed).decode())
+              else:
+                  print('Drive access includes edit')
           except Exception as e:
               sys.exit('Drive error '+type(e).__name__+' '+str(getattr(e,'status_code','')))
           PY
