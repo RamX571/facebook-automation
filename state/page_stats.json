@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T18:39:53Z",
+  "generated_at": "2027-01-02T00:23:36Z",
   "graph_api_version": "v27.0",
   "timezone": "Asia/Kolkata",
   "repo": "RamX571/facebook-automation",
@@ -10,13 +10,10 @@
     "connected_pages": 1,
     "followers_count": 0,
     "likes_count": 0,
-    "videos_uploaded": 0,
-    "videos_scheduled": 1,
-    "next_post_at": "2027-01-01T19:30:00Z",
-    "next_post_page": {
-      "slot": "page6",
-      "name": "NES Beats"
-    }
+    "videos_uploaded": 1,
+    "videos_scheduled": 0,
+    "next_post_at": null,
+    "next_post_page": null
   },
   "pages": [
     {
@@ -31,9 +28,9 @@
       "page_url": "https://www.facebook.com/1610582178794263",
       "followers_count": 0,
       "likes_count": 0,
-      "videos_uploaded": 0,
-      "videos_scheduled": 1,
-      "next_post_at": "2027-01-01T19:30:00Z",
+      "videos_uploaded": 1,
+      "videos_scheduled": 0,
+      "next_post_at": null,
       "schedule_times": [
         "01:00"
       ],
